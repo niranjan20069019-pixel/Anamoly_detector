@@ -1,0 +1,10 @@
+{
+    "threshold": 3.5,
+    "sensors": [
+        "FIT101_Flow",
+        "LIT101_Temp",
+        "PIT101_Pressure"
+    ],
+    "timestamp_col": "Timestamp",
+    "label_col": "Attack"
+}

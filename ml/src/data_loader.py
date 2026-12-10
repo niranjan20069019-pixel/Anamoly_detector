@@ -1,0 +1,210 @@
+"""Data loading and validation for time-series CSV datasets.
+
+Responsibilities:
+- Load CSV file into a pandas DataFrame.
+- Parse and validate the timestamp column.
+- Detect and report duplicate timestamps.
+- Validate that required numeric feature columns exist.
+- Return a clean DataFrame with a sorted DatetimeIndex.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Optional
+
+import pandas as pd
+
+
+@dataclass
+class LoadResult:
+    """Result of loading and validating a CSV dataset."""
+
+    dataframe: pd.DataFrame
+    timestamp_column: str
+    feature_columns: list[str]
+    label_column: Optional[str]
+    row_count: int
+    column_info: dict[str, str]
+    missing_value_counts: dict[str, int]
+    duplicate_timestamps: int
+    invalid_timestamps: int
+    is_valid: bool
+    error_messages: list[str]
+
+
+def load_csv(
+    path: str,
+    timestamp_column: str = "timestamp",
+    feature_columns: Optional[list[str]] = None,
+    label_column: Optional[str] = None,
+) -> LoadResult:
+    """Load and validate a time-series CSV file.
+
+    Args:
+        path: Path to the CSV file.
+        timestamp_column: Name of the timestamp column.
+        feature_columns: List of numeric feature column names. If None,
+            all numeric columns (except timestamp and label) are used.
+        label_column: Optional name of the ground-truth label column.
+
+    Returns:
+        LoadResult containing the validated DataFrame and metadata.
+    """
+    error_messages: list[str] = []
+
+    # --- Read CSV ---
+    try:
+        df = pd.read_csv(path)
+    except FileNotFoundError:
+        error_messages.append(f"File not found: {path}")
+        return _empty_result(error_messages)
+    except pd.errors.EmptyDataError:
+        error_messages.append("CSV file is empty.")
+        return _empty_result(error_messages)
+    except pd.errors.ParserError as exc:
+        error_messages.append(f"Failed to parse CSV: {exc}")
+        return _empty_result(error_messages)
+
+    if df.empty:
+        error_messages.append("CSV file contains no data rows.")
+        return _empty_result(error_messages)
+
+    # --- Validate timestamp column exists ---
+    if timestamp_column not in df.columns:
+        error_messages.append(
+            f"Timestamp column '{timestamp_column}' not found. "
+            f"Available columns: {list(df.columns)}"
+        )
+        return _build_result(df, timestamp_column, feature_columns, label_column, error_messages)
+
+    # --- Parse timestamps ---
+    invalid_timestamps = 0
+    try:
+        parsed = pd.to_datetime(df[timestamp_column], errors="coerce")
+        invalid_timestamps = int(parsed.isna().sum())
+        if invalid_timestamps > 0:
+            error_messages.append(
+                f"{invalid_timestamps} row(s) have invalid timestamp values in '{timestamp_column}'."
+            )
+        df[timestamp_column] = parsed
+    except Exception as exc:  # pylint: disable=broad-except
+        error_messages.append(f"Failed to parse timestamps: {exc}")
+        return _build_result(df, timestamp_column, feature_columns, label_column, error_messages)
+
+    # --- Sort by timestamp ascending ---
+    df = df.sort_values(by=timestamp_column).reset_index(drop=True)
+
+    # --- Detect duplicate timestamps ---
+    duplicate_timestamps = int(df[timestamp_column].duplicated().sum())
+    if duplicate_timestamps > 0:
+        error_messages.append(
+            f"{duplicate_timestamps} duplicate timestamp(s) found. "
+            "Time-series data must have unique timestamps."
+        )
+
+    # --- Determine feature columns ---
+    available_numeric = df.select_dtypes(include="number").columns.tolist()
+    if label_column and label_column in available_numeric:
+        available_numeric.remove(label_column)
+
+    if feature_columns is None:
+        resolved_features = available_numeric
+    else:
+        missing = [c for c in feature_columns if c not in df.columns]
+        if missing:
+            error_messages.append(
+                f"Feature column(s) not found: {missing}. "
+                f"Available: {list(df.columns)}"
+            )
+            resolved_features = [c for c in feature_columns if c in df.columns]
+        else:
+            resolved_features = feature_columns
+
+    # Validate features are numeric
+    non_numeric_features = [c for c in resolved_features if c not in available_numeric]
+    if non_numeric_features:
+        error_messages.append(
+            f"Feature column(s) are not numeric: {non_numeric_features}"
+        )
+        resolved_features = [c for c in resolved_features if c in available_numeric]
+
+    if not resolved_features:
+        error_messages.append("No valid numeric feature columns available.")
+
+    # --- Missing value counts ---
+    missing_value_counts = {}
+    for col in [timestamp_column] + resolved_features:
+        if col in df.columns:
+            missing_value_counts[col] = int(df[col].isna().sum())
+
+    # --- Column type info ---
+    column_info = {col: str(df[col].dtype) for col in df.columns}
+
+    is_valid = len(error_messages) == 0
+
+    return LoadResult(
+        dataframe=df,
+        timestamp_column=timestamp_column,
+        feature_columns=resolved_features,
+        label_column=label_column if label_column in df.columns else None,
+        row_count=len(df),
+        column_info=column_info,
+        missing_value_counts=missing_value_counts,
+        duplicate_timestamps=duplicate_timestamps,
+        invalid_timestamps=invalid_timestamps,
+        is_valid=is_valid,
+        error_messages=error_messages,
+    )
+
+
+def _empty_result(error_messages: list[str]) -> LoadResult:
+    return LoadResult(
+        dataframe=pd.DataFrame(),
+        timestamp_column="",
+        feature_columns=[],
+        label_column=None,
+        row_count=0,
+        column_info={},
+        missing_value_counts={},
+        duplicate_timestamps=0,
+        invalid_timestamps=0,
+        is_valid=False,
+        error_messages=error_messages,
+    )
+
+
+def _build_result(
+    df: pd.DataFrame,
+    timestamp_column: str,
+    feature_columns: Optional[list[str]],
+    label_column: Optional[str],
+    error_messages: list[str],
+) -> LoadResult:
+    """Build a LoadResult when early validation fails (before full processing)."""
+    available_numeric = df.select_dtypes(include="number").columns.tolist()
+    if label_column and label_column in available_numeric:
+        available_numeric.remove(label_column)
+
+    if feature_columns is None:
+        resolved_features = available_numeric
+    else:
+        resolved_features = [c for c in feature_columns if c in df.columns]
+
+    missing_value_counts = {}
+    for col in df.columns:
+        missing_value_counts[col] = int(df[col].isna().sum())
+
+    return LoadResult(
+        dataframe=df,
+        timestamp_column=timestamp_column,
+        feature_columns=resolved_features,
+        label_column=label_column if label_column in df.columns else None,
+        row_count=len(df),
+        column_info={col: str(df[col].dtype) for col in df.columns},
+        missing_value_counts=missing_value_counts,
+        duplicate_timestamps=0,
+        invalid_timestamps=0,
+        is_valid=False,
+        error_messages=error_messages,
+    )

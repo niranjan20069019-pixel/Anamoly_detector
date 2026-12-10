@@ -1,0 +1,12 @@
+{
+    "medians": {
+        "FIT101_Flow": 11.8853,
+        "LIT101_Temp": 25.9784,
+        "PIT101_Pressure": 101.2756
+    },
+    "mads": {
+        "FIT101_Flow": 0.2339,
+        "LIT101_Temp": 3.2302,
+        "PIT101_Pressure": 0.5636
+    }
+}
