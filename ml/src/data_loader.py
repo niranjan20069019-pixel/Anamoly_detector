@@ -70,33 +70,54 @@ def load_csv(
         error_messages.append("CSV file contains no data rows.")
         return _empty_result(error_messages)
 
-    # --- Validate timestamp column exists ---
-    if timestamp_column not in df.columns:
-        error_messages.append(
-            f"Timestamp column '{timestamp_column}' not found. "
-            f"Available columns: {list(df.columns)}"
-        )
-        return _build_result(df, timestamp_column, feature_columns, label_column, error_messages)
+    # --- Validate / auto-detect timestamp column exists ---
+    _TIMESTAMP_ALIASES = ("timestamp", "Timestamp", "time", "Time", "date", "Date", "datetime", "Datetime")
+    resolved_timestamp = timestamp_column
+    if resolved_timestamp not in df.columns:
+        for alias in _TIMESTAMP_ALIASES:
+            if alias in df.columns:
+                resolved_timestamp = alias
+                break
+        else:
+            error_messages.append(
+                f"Timestamp column '{timestamp_column}' not found. "
+                f"Available columns: {list(df.columns)}"
+            )
+            return _build_result(df, timestamp_column, feature_columns, label_column, error_messages)
+
+    # --- Auto-detect label column when not provided (binary 0/1 target) ---
+    _LABEL_ALIASES = {"is_anomaly", "anomaly", "attack", "label", "target"}
+    resolved_label = label_column
+    if resolved_label is None or resolved_label not in df.columns:
+        for col in df.columns:
+            if col.lower() in _LABEL_ALIASES:
+                try:
+                    vals = df[col].dropna().unique()
+                    if len(vals) == 2 and set(vals.tolist()).issubset({0, 1}):
+                        resolved_label = col
+                        break
+                except Exception:
+                    continue
 
     # --- Parse timestamps ---
     invalid_timestamps = 0
     try:
-        parsed = pd.to_datetime(df[timestamp_column], errors="coerce")
+        parsed = pd.to_datetime(df[resolved_timestamp], errors="coerce")
         invalid_timestamps = int(parsed.isna().sum())
         if invalid_timestamps > 0:
             error_messages.append(
-                f"{invalid_timestamps} row(s) have invalid timestamp values in '{timestamp_column}'."
+                f"{invalid_timestamps} row(s) have invalid timestamp values in '{resolved_timestamp}'."
             )
-        df[timestamp_column] = parsed
+        df[resolved_timestamp] = parsed
     except Exception as exc:  # pylint: disable=broad-except
         error_messages.append(f"Failed to parse timestamps: {exc}")
-        return _build_result(df, timestamp_column, feature_columns, label_column, error_messages)
+        return _build_result(df, resolved_timestamp, feature_columns, resolved_label, error_messages)
 
     # --- Sort by timestamp ascending ---
-    df = df.sort_values(by=timestamp_column).reset_index(drop=True)
+    df = df.sort_values(by=resolved_timestamp).reset_index(drop=True)
 
     # --- Detect duplicate timestamps ---
-    duplicate_timestamps = int(df[timestamp_column].duplicated().sum())
+    duplicate_timestamps = int(df[resolved_timestamp].duplicated().sum())
     if duplicate_timestamps > 0:
         error_messages.append(
             f"{duplicate_timestamps} duplicate timestamp(s) found. "
@@ -105,8 +126,8 @@ def load_csv(
 
     # --- Determine feature columns ---
     available_numeric = df.select_dtypes(include="number").columns.tolist()
-    if label_column and label_column in available_numeric:
-        available_numeric.remove(label_column)
+    if resolved_label and resolved_label in available_numeric:
+        available_numeric.remove(resolved_label)
 
     if feature_columns is None:
         resolved_features = available_numeric
@@ -134,7 +155,7 @@ def load_csv(
 
     # --- Missing value counts ---
     missing_value_counts = {}
-    for col in [timestamp_column] + resolved_features:
+    for col in [resolved_timestamp] + resolved_features:
         if col in df.columns:
             missing_value_counts[col] = int(df[col].isna().sum())
 
@@ -145,9 +166,9 @@ def load_csv(
 
     return LoadResult(
         dataframe=df,
-        timestamp_column=timestamp_column,
+        timestamp_column=resolved_timestamp,
         feature_columns=resolved_features,
-        label_column=label_column if label_column in df.columns else None,
+        label_column=resolved_label if resolved_label in df.columns else None,
         row_count=len(df),
         column_info=column_info,
         missing_value_counts=missing_value_counts,

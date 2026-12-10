@@ -1,69 +1,60 @@
-import { cn } from '@/lib/utils'
+import * as React from "react"
+import { cn } from "@/lib/utils"
 
-export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
-  children?: React.ReactNode
+interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   className?: string
 }
 
-export function Card({ className, children, ...props }: CardProps) {
+function Card({ className, ...props }: CardProps) {
+  return <div className={cn("rounded-xl border border-border bg-card text-card-foreground shadow-sm", className)} {...props} />
+}
+
+interface CardHeaderProps extends React.HTMLAttributes<HTMLDivElement> {}
+
+function CardHeader({ className, ...props }: CardHeaderProps) {
   return (
-    <div
-      className={cn(
-        'rounded-xl border border-gray-200 bg-white shadow-sm',
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </div>
+    <div className={cn("flex flex-col space-y-1.5 p-6", className)} {...props} />
   )
 }
 
-export interface CardHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
-  children?: React.ReactNode
-  className?: string
-}
+interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {}
 
-export function CardHeader({ className, children, ...props }: CardHeaderProps) {
-  return (
-    <div className={cn('flex flex-col space-y-1.5 p-6', className)} {...props}>
-      {children}
-    </div>
-  )
-}
-
-export interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
-  children?: React.ReactNode
-  className?: string
-}
-
-export function CardTitle({ className, children, ...props }: CardTitleProps) {
+function CardTitle({ className, ...props }: CardTitleProps) {
   return (
     <h3
-      className={cn(
-        'text-2xl font-semibold leading-none tracking-tight',
-        className,
-      )}
+      className={cn("text-2xl font-semibold leading-none tracking-tight", className)}
       {...props}
-    >
-      {children}
-    </h3>
+    />
   )
 }
 
-export interface CardContentProps extends React.HTMLAttributes<HTMLDivElement> {
-  children?: React.ReactNode
-  className?: string
-}
+interface CardDescriptionProps extends React.HTMLAttributes<HTMLParagraphElement> {}
 
-export function CardContent({
-  className,
-  children,
-  ...props
-}: CardContentProps) {
+function CardDescription({ className, ...props }: CardDescriptionProps) {
   return (
-    <div className={cn('p-6 pt-0', className)} {...props}>
-      {children}
-    </div>
+    <p className={cn("text-sm text-muted-foreground", className)} {...props} />
   )
+}
+
+interface CardContentProps extends React.HTMLAttributes<HTMLDivElement> {}
+
+function CardContent({ className, ...props }: CardContentProps) {
+  return <div className={cn("p-6 pt-0", className)} {...props} />
+}
+
+interface CardFooterProps extends React.HTMLAttributes<HTMLDivElement> {}
+
+function CardFooter({ className, ...props }: CardFooterProps) {
+  return (
+    <div className={cn("flex items-center pt-6 border-t border-border", className)} {...props} />
+  )
+}
+
+export {
+  Card,
+  CardHeader,
+  CardFooter,
+  CardTitle,
+  CardDescription,
+  CardContent,
 }

@@ -25,6 +25,7 @@ class ModelVersionOut(BaseModel):
     feature_schema: list[str]
     window_size: Optional[int]
     threshold: Optional[float]
+    metadata_path: Optional[str]
     created_at: datetime
 
     @field_serializer("created_at")
@@ -43,6 +44,7 @@ class ModelVersionSummary(BaseModel):
     feature_schema: list[str]
     window_size: Optional[int]
     threshold: Optional[float]
+    metadata_path: Optional[str]
     created_at: datetime
 
     @field_serializer("created_at")

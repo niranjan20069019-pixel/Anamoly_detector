@@ -1,126 +1,273 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api } from '@/services/api'
-import { CardContent, CardHeader, CardTitle } from '@/components/ui'
-import { ShieldAlert, RefreshCw } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { ShieldAlert, RefreshCw, Search } from 'lucide-react'
+import { toast } from '@/hooks/use-toast'
 import type { AnomalyEvent } from '@/types'
 
+const SEVERITY_ORDER: Record<string, number> = { high: 0, medium: 1, low: 2 }
+
 export function AnomaliesPage() {
-  const [runId, setRunId] = useState('')
+  const [searchParams] = useSearchParams()
+  const urlRunId = searchParams.get('run_id') ?? ''
+  const [runId, setRunId] = useState(urlRunId)
   const [anomalies, setAnomalies] = useState<AnomalyEvent[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
+  const [sortBy, setSortBy] = useState<'anomaly_score' | 'timestamp' | 'severity'>('anomaly_score')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
+  const [severityFilter, setSeverityFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all')
 
-  useEffect(() => {
-    if (runId) {
-      loadAnomalies(Number(runId))
-    }
-  }, [runId])
-
-  async function loadAnomalies(id: number) {
+  const loadAnomalies = useCallback(async (id: number) => {
     setLoading(true)
     try {
       const data = await api.listAnomalies(id)
       setAnomalies(data.items)
       setTotal(data.total)
     } catch (err: any) {
-      alert(err.message || 'Failed to load anomalies')
+      toast({ description: err.message || 'Failed to load anomalies', variant: 'destructive' })
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    if (runId) {
+      loadAnomalies(Number(runId))
+    }
+  }, [runId, loadAnomalies])
+
+  const filtered = useMemo(() => {
+    let list = [...anomalies]
+    if (severityFilter !== 'all') {
+      list = list.filter((a) => a.severity === severityFilter)
+    }
+    list.sort((a, b) => {
+      let cmp = 0
+      if (sortBy === 'anomaly_score') cmp = a.anomaly_score - b.anomaly_score
+      else if (sortBy === 'timestamp') cmp = new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+      else cmp = SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]
+      return sortDir === 'desc' ? -cmp : cmp
+    })
+    return list
+  }, [anomalies, severityFilter, sortBy, sortDir])
 
   const severityColor = (severity: string) => {
     switch (severity) {
-      case 'high': return 'bg-red-100 text-red-700'
-      case 'medium': return 'bg-yellow-100 text-yellow-700'
-      case 'low': return 'bg-green-100 text-green-700'
-      default: return 'bg-gray-100 text-gray-700'
+      case 'high': return 'danger'
+      case 'medium': return 'warning'
+      case 'low': return 'success'
+      default: return 'secondary'
     }
   }
+
+  const toggleSeverity = (val: 'all' | 'high' | 'medium' | 'low') => () => setSeverityFilter(val)
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Anomalies</h1>
-          <p className="text-gray-500">
-            View detected anomaly events from analysis runs.
+          <h1 className="text-2xl font-bold tracking-tight">Anomalies</h1>
+          <p className="text-muted-foreground">
+            View and filter detected anomaly events from analysis runs.
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <input
-            type="number"
-            placeholder="Run ID"
-            value={runId}
-            onChange={(e) => setRunId(e.target.value)}
-            className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none w-32"
-          />
-          <button
-            onClick={() => {
-              if (runId) loadAnomalies(Number(runId))
-            }}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors"
-          >
-            <RefreshCw className="w-4 h-4 mr-2" />
-            Load
-          </button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => loadAnomalies(Number(runId))} disabled={!runId || loading}>
+            <RefreshCw className="w-3 h-3" /> Refresh
+          </Button>
         </div>
       </div>
 
-      {loading ? (
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" />
-        </div>
-      ) : anomalies.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-200 p-8 text-center">
-          <ShieldAlert className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-          <h3 className="font-semibold text-gray-900 mb-2">No anomalies found</h3>
-          <p className="text-gray-500">
-            Enter a run ID above to view detected anomalies, or start a new
-            analysis run first.
-          </p>
-        </div>
-      ) : (
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-          <CardHeader className="pb-4">
-            <CardTitle>Anomaly Events ({total} total)</CardTitle>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Search className="w-4 h-4" />
+            Load Anomalies
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="flex flex-col gap-2">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                Run ID
+              </label>
+              <input
+                type="number"
+                placeholder="Run ID"
+                value={runId}
+                onChange={(e) => setRunId(e.target.value)}
+                className="h-10 px-3 rounded-md border border-input bg-background text-sm outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                Severity
+              </label>
+              <select
+                value={severityFilter}
+                onChange={(e) => setSeverityFilter(e.target.value as any)}
+                className="h-10 px-3 rounded-md border border-input bg-background text-sm outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+              >
+                <option value="all">All</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+            <div className="flex items-end col-span-1 md:col-span-2">
+              <Button
+                onClick={() => {
+                  if (runId) loadAnomalies(Number(runId))
+                  else toast({ description: 'Enter a Run ID', variant: 'destructive' })
+                }}
+                disabled={loading}
+                className="w-full md:w-auto bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-50 px-6 py-3"
+              >
+                {loading ? (
+                  <div className="w-4 h-4 border-2 border-white/50 border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <>
+                    <ShieldAlert className="w-4 h-4 mr-2" />
+                    Load
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <Card className="lg:col-span-2">
+          <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <CardTitle className="text-sm">Anomaly Events ({total} total)</CardTitle>
+            <div className="flex items-center gap-1">
+              <Button variant="outline" size="sm" onClick={toggleSeverity('all')} className={severityFilter === 'all' ? 'bg-blue-600 text-white' : ''}>All</Button>
+              <Button variant="outline" size="sm" onClick={toggleSeverity('high')} className={severityFilter === 'high' ? 'bg-rose-600 text-white' : ''}>High</Button>
+              <Button variant="outline" size="sm" onClick={toggleSeverity('medium')} className={severityFilter === 'medium' ? 'bg-amber-600 text-white' : ''}>Medium</Button>
+              <Button variant="outline" size="sm" onClick={toggleSeverity('low')} className={severityFilter === 'low' ? 'bg-emerald-600 text-white' : ''}>Low</Button>
+            </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-0 pt-3">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-gray-200">
-                    <th className="pb-3 text-left text-xs font-medium text-gray-500">Timestamp</th>
-                    <th className="pb-3 text-left text-xs font-medium text-gray-500">Score</th>
-                    <th className="pb-3 text-left text-xs font-medium text-gray-500">Threshold</th>
-                    <th className="pb-3 text-left text-xs font-medium text-gray-500">Severity</th>
+                  <tr className="border-b border-border">
+                    <th className="pb-3 text-left text-xs font-medium text-muted-foreground cursor-pointer select-none" onClick={() => {
+                      setSortBy('timestamp')
+                      setSortDir(sortBy === 'timestamp' && sortDir === 'desc' ? 'asc' : 'desc')
+                    }}>
+                      Timestamp <SortIcon dir={sortBy === 'timestamp' ? sortDir : 'desc'} />
+                    </th>
+                    <th className="pb-3 text-left text-xs font-medium text-muted-foreground cursor-pointer select-none" onClick={() => {
+                      setSortBy('anomaly_score')
+                      setSortDir(sortBy === 'anomaly_score' && sortDir === 'desc' ? 'asc' : 'desc')
+                    }}>
+                      Score <SortIcon dir={sortBy === 'anomaly_score' ? sortDir : 'desc'} />
+                    </th>
+                    <th className="pb-3 text-left text-xs font-medium text-muted-foreground cursor-pointer select-none" onClick={() => {
+                      setSortBy('severity')
+                      setSortDir(sortBy === 'severity' && sortDir === 'desc' ? 'asc' : 'desc')
+                    }}>
+                      Severity <SortIcon dir={sortBy === 'severity' ? sortDir : 'desc'} />
+                    </th>
+                    <th className="pb-3 text-left text-xs font-medium text-muted-foreground">Threshold</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {anomalies.map((a) => (
-                    <tr key={a.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
-                      <td className="py-3 text-sm text-gray-900">
-                        {new Date(a.timestamp).toLocaleString()}
-                      </td>
-                      <td className="py-3 text-sm font-mono text-gray-900">
-                        {a.anomaly_score.toFixed(4)}
-                      </td>
-                      <td className="py-3 text-sm font-mono text-gray-600">
-                        {a.threshold.toFixed(4)}
-                      </td>
-                      <td className="py-3 text-sm">
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${severityColor(a.severity)}`}>
-                          {a.severity}
-                        </span>
+                  {filtered.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="py-12 text-center text-muted-foreground">
+                        <ShieldAlert className="w-8 h-8 mx-auto mb-3 opacity-40" />
+                        <p>No anomalies found.</p>
+                        <p className="text-[10px]">Try loading a different run ID.</p>
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    filtered.map((a) => (
+                      <tr key={a.id} className="border-b border-border/50 hover:bg-accent transition-colors">
+                        <td className="py-3 text-sm text-foreground font-mono">
+                          {new Date(a.timestamp).toLocaleString()}
+                        </td>
+                        <td className="py-3 text-sm font-mono text-foreground">
+                          {a.anomaly_score.toFixed(4)}
+                        </td>
+                        <td className="py-3 text-sm">
+                          <Badge variant={severityColor(a.severity)} className="text-xs">
+                            {a.severity}
+                          </Badge>
+                        </td>
+                        <td className="py-3 text-sm font-mono text-muted-foreground">
+                          {a.threshold.toFixed(4)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
           </CardContent>
-        </div>
-      )}
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">Summary</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <StatBox label="Total" value={total} color="bg-blue-50 text-blue-600 border-blue-100" />
+              <StatBox label="High" value={anomalies.filter((a) => a.severity === 'high').length} color="bg-rose-50 text-rose-600 border-rose-100" />
+              <StatBox label="Medium" value={anomalies.filter((a) => a.severity === 'medium').length} color="bg-amber-50 text-amber-600 border-amber-100" />
+              <StatBox label="Low" value={anomalies.filter((a) => a.severity === 'low').length} color="bg-emerald-50 text-emerald-600 border-emerald-100" />
+            </div>
+            <div className="pt-3 border-t border-border">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Run ID</p>
+              <p className="text-sm font-mono text-foreground truncate">{runId || '—'}</p>
+            </div>
+            {total > 0 && (
+              <div className="pt-3 border-t border-border">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Avg Score</p>
+                <p className="text-sm font-mono font-bold text-foreground">
+                  {(anomalies.reduce((s, a) => s + a.anomaly_score, 0) / anomalies.length).toFixed(4)}
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  )
+}
+
+function SortIcon({ dir }: { dir: 'asc' | 'desc' }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`ml-1 opacity-50 ${dir === 'desc' ? 'rotate-180' : ''}`}
+    >
+      <polyline points="18 6 12 12 6 6" />
+      <polyline points="18 18 12 12 6 18" />
+    </svg>
+  )
+}
+
+function StatBox({ label, value, color }: { label: string; value: number | string; color: string }) {
+  return (
+    <div className={`rounded-lg border border-border p-3 ${color}`}>
+      <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">{label}</p>
+      <p className="text-sm font-bold text-foreground">{value}</p>
     </div>
   )
 }

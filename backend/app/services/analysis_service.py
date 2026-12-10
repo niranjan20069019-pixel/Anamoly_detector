@@ -189,9 +189,18 @@ class AnalysisService:
 
         feature_columns = dataset.feature_columns
         timestamp_column = dataset.timestamp_column
-        labels = (
-            df["is_anomaly"].values if "is_anomaly" in df.columns else None
-        )
+        # Auto-detect a binary ground-truth label column (is_anomaly / attack / label).
+        label_col = None
+        for _c in ("is_anomaly", "anomaly", "attack", "label", "target"):
+            if _c in df.columns:
+                try:
+                    _vals = df[_c].dropna().unique()
+                    if len(_vals) == 2 and set(_vals.tolist()).issubset({0, 1}):
+                        label_col = _c
+                        break
+                except Exception:
+                    continue
+        labels = df[label_col].values if label_col is not None else None
 
         # 2. Determine model: reuse existing or train fresh
         model_path = scaler_path = metadata_path = None
@@ -205,6 +214,7 @@ class AnalysisService:
                 algorithm = mv.algorithm
                 model_path = mv.artifact_path
                 scaler_path = mv.scaler_path
+                metadata_path = mv.metadata_path
                 feature_schema = mv.feature_schema or list(feature_columns)
                 window_size = mv.window_size or 30
                 threshold = mv.threshold
@@ -247,6 +257,7 @@ class AnalysisService:
                     df=df,
                     feature_columns=feature_columns,
                     model_path=model_path,
+                    timestamp_column=timestamp_column,
                 )
                 threshold = prediction["threshold"]
             else:
@@ -260,6 +271,7 @@ class AnalysisService:
                     df=df,
                     feature_columns=feature_columns,
                     model_path=model_path,
+                    timestamp_column=timestamp_column,
                 )
         elif algorithm == "robust_zscore":
             if model_path:
@@ -340,6 +352,7 @@ class AnalysisService:
                 algorithm=algorithm,
                 artifact_path=model_path or "",
                 scaler_path=scaler_path,
+                metadata_path=metadata_path,
                 feature_schema=feature_schema,
                 window_size=window_size,
                 threshold=threshold,
@@ -354,17 +367,23 @@ class AnalysisService:
         timestamps = prediction.get("timestamps", [])
         events = prediction.get("events", [])
 
+        # Window-aligned models (lstm/usad/ensemble) emit fewer flags than rows.
+        # Map each flag index back to the corresponding row in df so feature
+        # values and timestamps reference the correct observation.
+        row_offset = max(0, len(df) - len(flags))
+
         anomaly_count = 0
         for i, flag in enumerate(flags):
             if not flag:
                 continue
             anomaly_count += 1
+            row_idx = i + row_offset
             ts = timestamps[i] if i < len(timestamps) else None
             score = float(scores[i]) if i < len(scores) else 0.0
             feature_values = None
-            if i < len(df):
+            if 0 <= row_idx < len(df):
                 feature_values = {
-                    col: float(df[col].iloc[i])
+                    col: float(df[col].iloc[row_idx])
                     for col in feature_columns
                     if col in df.columns
                 }
@@ -387,10 +406,13 @@ class AnalysisService:
             "inference_time_seconds": prediction.get("inference_time_seconds"),
         }
         if labels is not None:
+            # Align labels to the scored (window-aligned) dimension so lengths
+            # match for windowed models (lstm/usad/ensemble).
+            labels_eval = labels[row_offset:] if row_offset > 0 else labels
             n_days = self._compute_n_days(df, timestamp_column)
             eval_result = self.ml.evaluate(
                 flags=np.asarray(flags, dtype=bool),
-                labels=labels,
+                labels=labels_eval,
                 n_days=n_days,
                 inference_time_seconds=prediction.get("inference_time_seconds"),
             )

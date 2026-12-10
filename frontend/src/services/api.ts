@@ -14,7 +14,7 @@ import type {
   ErrorResponse,
 } from '@/types'
 
-const API_BASE_URL = (import.meta as any).env.VITE_API_BASE_URL || '/api'
+const API_BASE_URL = ((import.meta as any).env.VITE_API_BASE_URL || 'http://localhost:8000') + '/api'
 
 class ApiClient {
   private client: AxiosInstance
@@ -92,10 +92,14 @@ class ApiClient {
   async startAnalysis(
     datasetId: number,
     modelVersionId?: number,
+    algorithm?: string,
   ): Promise<AnalysisRun> {
     const body: AnalysisRunCreate = { dataset_id: datasetId }
     if (modelVersionId) {
       body.model_version_id = modelVersionId
+    }
+    if (algorithm) {
+      body.algorithm = algorithm
     }
     const { data } = await this.client.post<AnalysisRun>(
       `/analysis/${datasetId}/run`,

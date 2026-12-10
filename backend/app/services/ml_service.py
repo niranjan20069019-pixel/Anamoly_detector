@@ -20,6 +20,7 @@ import os
 import shutil
 import time
 from dataclasses import asdict
+from pathlib import Path
 from typing import Any, Optional
 
 import numpy as np
@@ -54,8 +55,13 @@ from ml.src.windowing import make_windows, make_windows_from_dataframe
 class MLService:
     """Orchestrates training and inference for anomaly detection."""
 
-    def __init__(self, artifact_dir: str = "../ml/artifacts"):
-        self.artifact_dir = artifact_dir
+    def __init__(self, artifact_dir: str = "ml/artifacts"):
+        # Resolve artifact directory relative to the project root so behavior
+        # is independent of the current working directory.
+        p = Path(artifact_dir)
+        if not p.is_absolute():
+            p = Path(__file__).resolve().parents[3] / p
+        self.artifact_dir = str(p.resolve())
         os.makedirs(self.artifact_dir, exist_ok=True)
 
     # ------------------------------------------------------------------ load
@@ -273,6 +279,7 @@ class MLService:
         df: pd.DataFrame,
         feature_columns: list[str],
         model_path: str,
+        timestamp_column: str = "timestamp",
         contamination: float = 0.05,
     ) -> dict:
         """Run Isolation Forest inference."""
@@ -282,7 +289,9 @@ class MLService:
         X = df[feature_columns].values.astype(np.float64)
         result = predict_isolation_forest(model, X)
 
-        timestamps = df["timestamp"].values if "timestamp" in df.columns else []
+        timestamps = (
+            df[timestamp_column].values if timestamp_column in df.columns else []
+        )
         events = []
         for i, flag in enumerate(result.flags):
             if flag:

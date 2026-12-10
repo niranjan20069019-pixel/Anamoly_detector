@@ -75,6 +75,7 @@ export interface AnalysisRunDetail extends AnalysisRun {
 export interface AnalysisRunCreate {
   dataset_id: number
   model_version_id?: number
+  algorithm?: string
 }
 
 export interface AnomalyEvent {

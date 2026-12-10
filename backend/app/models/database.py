@@ -70,6 +70,7 @@ class ModelVersion(Base):
     feature_schema: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     window_size: Mapped[int] = mapped_column(Integer, nullable=True)
     threshold: Mapped[float | None] = mapped_column(Float, nullable=True)
+    metadata_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

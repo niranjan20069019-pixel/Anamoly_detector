@@ -29,7 +29,7 @@ async def list_models(db: DbSession):
     return {
         "items": [ModelVersionSummary.model_validate(i).model_dump() for i in items],
         "pagination": PaginationMeta(
-            page=1, page_size=len(items), total=len(items), total_pages=1 if items else 0
+            page=1, page_size=max(1, len(items)), total=len(items), total_pages=1 if items else 0
         ).model_dump(),
     }
 
