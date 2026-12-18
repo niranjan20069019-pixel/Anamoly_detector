@@ -1,29 +1,58 @@
 import { useEffect, useState } from 'react'
-import { PlusCircle, Bot, Play, Activity, Cpu } from 'lucide-react'
+import { RefreshCw, CheckCircle2, XCircle, Cpu, Database, AlertCircle } from 'lucide-react'
 import { api } from '@/services/api'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import type { ModelVersionSummary } from '@/types'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import type { ModelStatusResponse, ModelMetricsResponse, ModelVersionSummary } from '@/types'
 
-const ALGO_COLORS: Record<string, string> = {
-  lstm_autoencoder: 'bg-indigo-50 text-indigo-600 border-indigo-100',
-  isolation_forest: 'bg-blue-50 text-blue-600 border-blue-100',
-  robust_zscore: 'bg-emerald-50 text-emerald-600 border-emerald-100',
-  ensemble: 'bg-violet-50 text-violet-600 border-violet-100',
-  usad: 'bg-rose-50 text-rose-600 border-rose-100',
+const TYPE_COLORS: Record<string, string> = {
+  statistical:   'bg-blue-50 text-blue-700 border-blue-200',
+  unsupervised:  'bg-indigo-50 text-indigo-700 border-indigo-200',
+  deep_learning: 'bg-violet-50 text-violet-700 border-violet-200',
+  supervised:    'bg-amber-50 text-amber-700 border-amber-200',
+  forecasting:   'bg-emerald-50 text-emerald-700 border-emerald-200',
+}
+
+const MODEL_DISPLAY_NAMES: Record<string, string> = {
+  robust_zscore:    'Robust Z-Score',
+  isolation_forest: 'Isolation Forest',
+  lstm_autoencoder: 'LSTM Autoencoder',
+  usad:             'USAD',
+  random_forest:    'Random Forest',
+  lstm_forecasting: 'LSTM Forecasting',
 }
 
 export function ModelsPage() {
-  const [models, setModels] = useState<ModelVersionSummary[]>([])
+  const [status, setStatus] = useState<ModelStatusResponse | null>(null)
+  const [metrics, setMetrics] = useState<ModelMetricsResponse | null>(null)
+  const [versions, setVersions] = useState<ModelVersionSummary[]>([])
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
 
-  useEffect(() => {
-    api.listModels()
-      .then(setModels)
-      .catch(console.error)
-      .finally(() => setLoading(false))
-  }, [])
+  async function loadAll() {
+    try {
+      const [s, m, v] = await Promise.all([
+        api.getModelsStatus(),
+        api.getModelsMetrics(),
+        api.listModels(),
+      ])
+      setStatus(s)
+      setMetrics(m)
+      setVersions(v)
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+  }
+
+  useEffect(() => { loadAll() }, [])
+
+  const handleRefresh = () => {
+    setRefreshing(true)
+    loadAll()
+  }
 
   if (loading) {
     return (
@@ -35,103 +64,240 @@ export function ModelsPage() {
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Model Registry</h1>
           <p className="text-muted-foreground">
-            Manage trained anomaly detection models.
+            Training status, availability, and performance metrics for all 6 ML models.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={() => {}}
-            disabled
-            className="flex items-center gap-2"
-          >
-            <PlusCircle className="w-4 h-4" />
-            Register Model
-          </Button>
-        </div>
+        <Button variant="outline" size="sm" onClick={handleRefresh} disabled={refreshing}>
+          <RefreshCw className={`w-3 h-3 mr-1 ${refreshing ? 'animate-spin' : ''}`} />
+          Refresh
+        </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {models.length === 0 ? (
-          <div className="lg:col-span-3 bg-card border border-border rounded-xl p-12 text-center">
-            <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-4">
-              <Bot className="w-8 h-8 text-muted-foreground" />
+      {/* Summary strip */}
+      {status && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <SummaryCard
+            label="Total Models"
+            value={status.total_models}
+            icon={<Cpu className="w-4 h-4" />}
+            color="bg-blue-50 text-blue-600"
+          />
+          <SummaryCard
+            label="Trained"
+            value={status.trained_models}
+            icon={<CheckCircle2 className="w-4 h-4" />}
+            color="bg-emerald-50 text-emerald-600"
+          />
+          <SummaryCard
+            label="Available"
+            value={status.available_models}
+            icon={<Database className="w-4 h-4" />}
+            color="bg-indigo-50 text-indigo-600"
+          />
+          <SummaryCard
+            label="Ensemble Ready"
+            value={status.ensemble_ready ? 'Yes' : 'No'}
+            icon={<AlertCircle className="w-4 h-4" />}
+            color={status.ensemble_ready ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}
+          />
+        </div>
+      )}
+
+      {/* Ensemble info */}
+      {status && (
+        <Card className={`border ${status.ensemble_ready ? 'border-emerald-200 bg-emerald-50/40' : 'border-amber-200 bg-amber-50/40'}`}>
+          <CardContent className="p-4 flex items-start gap-3">
+            {status.ensemble_ready
+              ? <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+              : <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+            }
+            <div>
+              <p className="text-sm font-medium text-foreground">Ensemble Status</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{status.ensemble_message}</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Artifact directory: <code className="font-mono text-xs bg-muted px-1 rounded">{status.model_dir}</code>
+              </p>
             </div>
-            <h3 className="font-semibold text-foreground mb-2">No models registered yet</h3>
-            <p className="text-sm text-muted-foreground mb-6">
-              Train your first model from the Analysis page. Models appear here
-              once an analysis run completes.
-            </p>
-            <Button
-              onClick={() => {}}
-              disabled
-              className="bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-50 px-6 py-2.5"
-            >
-              <Play className="w-4 h-4 mr-2" />
-              Train New Model
-            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Per-model status cards */}
+      {status && (
+        <div>
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+            Model Status &amp; Availability
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {Object.entries(status.models).map(([key, model]) => (
+              <Card key={key} className={`border ${model.available ? 'border-border' : 'border-amber-200'}`}>
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-sm font-semibold">
+                      {MODEL_DISPLAY_NAMES[key] ?? key}
+                    </CardTitle>
+                    {model.available
+                      ? <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                      : <XCircle className="w-4 h-4 text-amber-500" />
+                    }
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${TYPE_COLORS[model.type] ?? 'bg-muted text-muted-foreground'}`}>
+                      {model.type}
+                    </span>
+                    {model.requires_labels && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full border bg-amber-50 text-amber-700 border-amber-200">
+                        requires labels
+                      </span>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent className="pt-0 space-y-2">
+                  <p className="text-xs text-muted-foreground">{model.description}</p>
+                  <div className="text-xs">
+                    <span className={`font-medium ${model.available ? 'text-emerald-600' : 'text-amber-600'}`}>
+                      {model.status_message}
+                    </span>
+                  </div>
+                  {model.artifacts_found.length > 0 && (
+                    <div className="text-[10px] text-muted-foreground">
+                      <span className="text-emerald-600">✓</span> {model.artifacts_found.join(', ')}
+                    </div>
+                  )}
+                  {model.artifacts_missing.length > 0 && (
+                    <div className="text-[10px] text-amber-600">
+                      Missing: {model.artifacts_missing.join(', ')}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
           </div>
-        ) : (
-          models.map((m) => (
-            <Card key={m.id}>
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h3 className="font-semibold text-foreground">{m.model_name}</h3>
-                    <p className="text-xs text-muted-foreground">
-                      {m.feature_schema.join(', ')} • {m.window_size ?? 'auto'} window
-                    </p>
-                  </div>
-                  <Badge
-                    variant={m.algorithm in ALGO_COLORS ? 'secondary' : 'outline'}
-                    className={ALGO_COLORS[m.algorithm] || 'bg-gray-50 text-gray-600 border-gray-100'}
-                  >
-                    {m.algorithm}
-                  </Badge>
-                </div>
-                <div className="space-y-3 mb-4">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Threshold</span>
-                    <span className="font-mono text-foreground">
-                      {m.threshold?.toFixed(4) ?? '—'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Created</span>
-                    <span className="text-muted-foreground font-mono text-xs">
-                      {new Date(m.created_at).toLocaleDateString()}
-                    </span>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {}}
-                    className="w-full"
-                  >
-                    <Activity className="w-3 h-3 mr-1.5" />
-                    View Runs
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {}}
-                    className="w-full"
-                  >
-                    <Cpu className="w-3 h-3 mr-1.5" />
-                    Compare
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))
-        )}
-      </div>
+        </div>
+      )}
+
+      {/* Performance metrics */}
+      {metrics && metrics.models.length > 0 && (
+        <div>
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+            Run Performance Metrics
+          </h2>
+          <Card>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-border">
+                      {['Model', 'Runs', 'Anomalies', 'Avg Duration', 'Avg Precision', 'Avg Recall', 'Avg F1', 'Last Run'].map((h) => (
+                        <th key={h} className="px-4 pb-3 pt-4 text-xs font-medium text-muted-foreground whitespace-nowrap">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {metrics.models.map((m) => (
+                      <tr key={m.model_name} className="border-b border-border/50 hover:bg-accent">
+                        <td className="px-4 py-3 text-sm font-medium capitalize">
+                          {MODEL_DISPLAY_NAMES[m.model_name] ?? m.model_name}
+                        </td>
+                        <td className="px-4 py-3 text-sm font-mono">{m.run_count}</td>
+                        <td className="px-4 py-3 text-sm font-mono">{m.total_anomalies_detected.toLocaleString()}</td>
+                        <td className="px-4 py-3 text-sm font-mono">{m.avg_duration_seconds.toFixed(1)}s</td>
+                        <td className="px-4 py-3 text-sm font-mono">
+                          {m.avg_precision != null ? m.avg_precision.toFixed(3) : <span className="text-muted-foreground text-xs">N/A*</span>}
+                        </td>
+                        <td className="px-4 py-3 text-sm font-mono">
+                          {m.avg_recall != null ? m.avg_recall.toFixed(3) : <span className="text-muted-foreground text-xs">N/A*</span>}
+                        </td>
+                        <td className="px-4 py-3 text-sm font-mono">
+                          {m.avg_f1_score != null ? m.avg_f1_score.toFixed(3) : <span className="text-muted-foreground text-xs">N/A*</span>}
+                        </td>
+                        <td className="px-4 py-3 text-sm text-muted-foreground">
+                          {m.latest_run_id ? `#${m.latest_run_id}` : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="text-[10px] text-muted-foreground px-4 py-2">
+                  * Precision/Recall/F1 require a labelled dataset with an is_anomaly column.
+                  Unsupervised models report N/A unless ground truth was present.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* DB model versions */}
+      {versions.length > 0 && (
+        <div>
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+            Trained Model Versions (Database)
+          </h2>
+          <Card>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-border">
+                      {['ID', 'Algorithm', 'Features', 'Window Size', 'Threshold', 'Created'].map((h) => (
+                        <th key={h} className="px-4 pb-3 pt-4 text-xs font-medium text-muted-foreground">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {versions.map((v) => (
+                      <tr key={v.id} className="border-b border-border/50 hover:bg-accent">
+                        <td className="px-4 py-3 text-sm font-mono text-muted-foreground">{v.id}</td>
+                        <td className="px-4 py-3 text-sm capitalize">{MODEL_DISPLAY_NAMES[v.algorithm] ?? v.algorithm}</td>
+                        <td className="px-4 py-3 text-sm text-muted-foreground">{v.feature_schema.length} cols</td>
+                        <td className="px-4 py-3 text-sm font-mono">{v.window_size ?? '—'}</td>
+                        <td className="px-4 py-3 text-sm font-mono">{v.threshold != null ? v.threshold.toFixed(4) : '—'}</td>
+                        <td className="px-4 py-3 text-sm text-muted-foreground">
+                          {new Date(v.created_at).toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {versions.length === 0 && metrics?.models.length === 0 && (
+        <Card className="p-12 text-center">
+          <Cpu className="w-10 h-10 text-muted-foreground mx-auto mb-4 opacity-50" />
+          <h3 className="font-semibold text-foreground mb-2">No runs yet</h3>
+          <p className="text-sm text-muted-foreground">
+            Upload a dataset and start an analysis run to train models.
+          </p>
+        </Card>
+      )}
     </div>
+  )
+}
+
+function SummaryCard({ label, value, icon, color }: {
+  label: string; value: number | string; icon: React.ReactNode; color: string
+}) {
+  return (
+    <Card>
+      <CardContent className="p-4 flex items-center gap-3">
+        <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${color}`}>
+          {icon}
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">{label}</p>
+          <p className="text-xl font-bold text-foreground">{value}</p>
+        </div>
+      </CardContent>
+    </Card>
   )
 }

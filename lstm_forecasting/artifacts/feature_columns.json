@@ -1,0 +1,10 @@
+{
+    "feature_columns": [
+        "Temperature",
+        "Pressure",
+        "Flow",
+        "Vibration",
+        "Voltage",
+        "Current"
+    ]
+}

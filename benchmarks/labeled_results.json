@@ -1,0 +1,109 @@
+{
+  "window_frac": 0.01,
+  "datasets": {
+    "ambient_temperature_system_failure": {
+      "rows": 7267,
+      "anomaly_rows": 146,
+      "n_labeled_events": 2,
+      "algorithms": {
+        "robust_zscore": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "pr_auc": 0.4209,
+          "false_positives": 0,
+          "detection_delay_minutes": null,
+          "processing_seconds": 0.0
+        },
+        "isolation_forest": {
+          "precision": 0.3066,
+          "recall": 0.7603,
+          "f1": 0.437,
+          "pr_auc": 0.621,
+          "false_positives": 251,
+          "detection_delay_minutes": 0.0,
+          "processing_seconds": 0.14
+        },
+        "lstm_autoencoder": {
+          "precision": 0.1293,
+          "recall": 0.4658,
+          "f1": 0.2024,
+          "pr_auc": 0.1541,
+          "false_positives": 458,
+          "detection_delay_minutes": 0.0,
+          "processing_seconds": 19.18
+        },
+        "usad": {
+          "precision": 0.2129,
+          "recall": 0.5411,
+          "f1": 0.3056,
+          "pr_auc": 0.3078,
+          "false_positives": 292,
+          "detection_delay_minutes": 0.0,
+          "processing_seconds": 20.93
+        },
+        "ensemble": {
+          "precision": 0.279,
+          "recall": 0.8082,
+          "f1": 0.4148,
+          "pr_auc": 0.4625,
+          "false_positives": 305,
+          "detection_delay_minutes": 0.0,
+          "processing_seconds": 41.07
+        }
+      }
+    },
+    "cpu_utilization_asg_misconfiguration": {
+      "rows": 18050,
+      "anomaly_rows": 362,
+      "n_labeled_events": 2,
+      "algorithms": {
+        "robust_zscore": {
+          "precision": 0.0633,
+          "recall": 0.7762,
+          "f1": 0.117,
+          "pr_auc": 0.0586,
+          "false_positives": 4160,
+          "detection_delay_minutes": 0.0,
+          "processing_seconds": 0.01
+        },
+        "isolation_forest": {
+          "precision": 0.1467,
+          "recall": 0.3619,
+          "f1": 0.2088,
+          "pr_auc": 0.2055,
+          "false_positives": 762,
+          "detection_delay_minutes": 0.0,
+          "processing_seconds": 0.2
+        },
+        "lstm_autoencoder": {
+          "precision": 0.2438,
+          "recall": 0.163,
+          "f1": 0.1954,
+          "pr_auc": 0.2705,
+          "false_positives": 183,
+          "detection_delay_minutes": 0.0,
+          "processing_seconds": 17.57
+        },
+        "usad": {
+          "precision": 0.2105,
+          "recall": 0.5884,
+          "f1": 0.31,
+          "pr_auc": 0.339,
+          "false_positives": 799,
+          "detection_delay_minutes": 0.0,
+          "processing_seconds": 27.01
+        },
+        "ensemble": {
+          "precision": 0.1628,
+          "recall": 0.7901,
+          "f1": 0.2699,
+          "pr_auc": 0.2926,
+          "false_positives": 1471,
+          "detection_delay_minutes": 0.0,
+          "processing_seconds": 58.57
+        }
+      }
+    }
+  }
+}

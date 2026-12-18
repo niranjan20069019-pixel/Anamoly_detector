@@ -1,0 +1,7 @@
+{
+    "sequence_length": 30,
+    "hidden_dim": 64,
+    "latent_dim": 32,
+    "num_layers": 2,
+    "threshold": 3.288118839263916
+}

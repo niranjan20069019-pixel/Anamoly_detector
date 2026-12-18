@@ -39,8 +39,8 @@ class USADConfig:
     dropout: float = 0.0
     learning_rate: float = 1e-3
     batch_size: int = 32
-    epochs_phase1: int = 30
-    epochs_phase2: int = 30
+    epochs_phase1: int = 10
+    epochs_phase2: int = 10
     alpha: float = 1.0
     beta: float = 1.0
     device: str = "cpu"

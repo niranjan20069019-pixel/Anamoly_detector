@@ -8,6 +8,7 @@ are available; otherwise returns detection statistics only.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Optional
 
 import numpy as np
 

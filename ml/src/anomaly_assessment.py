@@ -90,6 +90,19 @@ class AnomalyAssessmentEngine:
         fault_indicators = self._compute_sensor_faults(
             df, feature_columns, timestamp_column
         )
+        # Precompute per-sensor values and robust (median/MAD) statistics once;
+        # recomputing them per row dominated assessment time on large datasets.
+        col_stats: dict[str, tuple[np.ndarray, float, float]] = {}
+        for col in feature_columns:
+            if col not in df.columns:
+                continue
+            arr = pd.to_numeric(df[col], errors="coerce").to_numpy(dtype=np.float64)
+            finite = arr[np.isfinite(arr)]
+            median = float(np.median(finite)) if finite.size else 0.0
+            mad = float(np.median(np.abs(finite - median))) if finite.size else 0.0
+            if mad <= 0:
+                mad = 1e-6
+            col_stats[col] = (arr, median, mad)
 
         for i in range(n_rows):
             ts = timestamps[i]
@@ -99,7 +112,8 @@ class AnomalyAssessmentEngine:
 
             # Find the responsible sensor (the one most deviating, if available).
             sensor, sensor_value, explanation, is_fault = self._assess_row(
-                df, row_idx, feature_columns, fault_indicators, score, agreement
+                df, row_idx, feature_columns, fault_indicators, score, agreement,
+                col_stats,
             )
 
             # Determine category.
@@ -173,8 +187,10 @@ class AnomalyAssessmentEngine:
         fault_indicators: dict[str, np.ndarray],
         score: float,
         agreement: int,
+        col_stats: Optional[dict[str, tuple[np.ndarray, float, float]]] = None,
     ) -> tuple[Optional[str], Optional[float], str, bool]:
         """Assess a single row: pick the most relevant sensor and fault status."""
+        col_stats = col_stats or {}
         best_sensor: Optional[str] = None
         best_value: Optional[float] = None
         best_deviation = -1.0
@@ -184,10 +200,16 @@ class AnomalyAssessmentEngine:
         for col in feature_columns:
             if col not in df.columns:
                 continue
-            try:
-                val = float(df[col].iloc[row_idx])
-            except (ValueError, TypeError):
-                continue
+            if col in col_stats:
+                arr, median, mad = col_stats[col]
+                if row_idx >= len(arr) or not np.isfinite(arr[row_idx]):
+                    continue
+                val = float(arr[row_idx])
+            else:
+                try:
+                    val = float(df[col].iloc[row_idx])
+                except (ValueError, TypeError):
+                    continue
 
             row_fault = bool(fault_indicators.get(col, np.zeros(len(df)))[row_idx])
             if row_fault:
@@ -196,11 +218,14 @@ class AnomalyAssessmentEngine:
                 continue
 
             # Deviation proxy: how far the value is from the column median.
-            series = df[col]
-            median = float(series.median()) if series.notna().any() else 0.0
-            mad = float(np.median(np.abs(series.to_numpy(dtype=np.float64) - median)))
-            mad = mad if mad > 0 else 1e-6
-            deviation = abs(val - median) / mad
+            if col in col_stats:
+                deviation = abs(val - median) / mad
+            else:
+                series = df[col]
+                median = float(series.median()) if series.notna().any() else 0.0
+                mad = float(np.median(np.abs(series.to_numpy(dtype=np.float64) - median)))
+                mad = mad if mad > 0 else 1e-6
+                deviation = abs(val - median) / mad
             if deviation > best_deviation:
                 best_deviation = deviation
                 best_sensor = col

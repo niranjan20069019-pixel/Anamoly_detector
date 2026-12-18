@@ -116,6 +116,35 @@ class EnsembleEngine:
         self.threshold_method: str = "default"
         self._fitted: bool = False
 
+    # ------------------------------------------------------------------ align
+    @staticmethod
+    def _align_predictions(
+        model_predictions: dict[str, ModelPrediction],
+    ) -> dict[str, ModelPrediction]:
+        """Trim all predictions to the shortest common length.
+
+        Window-aligned models (LSTM/USAD) produce fewer outputs than
+        row-aligned models (robust z-score / Isolation Forest). Trimming from
+        the front keeps the remaining timestamps aligned to window end indices.
+        """
+        min_len = min(len(pred.timestamps) for pred in model_predictions.values())
+        aligned: dict[str, ModelPrediction] = {}
+        for alg, pred in model_predictions.items():
+            n = len(pred.timestamps)
+            if n > min_len:
+                drop = n - min_len
+                aligned[alg] = ModelPrediction(
+                    algorithm=pred.algorithm,
+                    timestamps=pred.timestamps[drop:],
+                    scores=pred.scores[drop:],
+                    flags=pred.flags[drop:],
+                    threshold=pred.threshold,
+                    n_anomalies=int(np.sum(pred.flags[drop:])),
+                )
+            else:
+                aligned[alg] = pred
+        return aligned
+
     # ------------------------------------------------------------------ fit
     def fit_threshold(
         self,
@@ -138,27 +167,7 @@ class EnsembleEngine:
         """Produce the ensemble result from per-model predictions."""
         if not model_predictions:
             raise ValueError("No model predictions provided.")
-        # Align all models to the shortest common length (window-aligned models
-        # such as LSTM/USAD produce fewer outputs than row-aligned models such
-        # as robust_zscore/isolation_forest). Trim from the front so the
-        # remaining timestamps correspond to window end-indices.
-        min_len = min(len(pred.timestamps) for pred in model_predictions.values())
-        aligned: dict[str, ModelPrediction] = {}
-        for alg, pred in model_predictions.items():
-            n = len(pred.timestamps)
-            if n > min_len:
-                drop = n - min_len
-                aligned[alg] = ModelPrediction(
-                    algorithm=pred.algorithm,
-                    timestamps=pred.timestamps[drop:],
-                    scores=pred.scores[drop:],
-                    flags=pred.flags[drop:],
-                    threshold=pred.threshold,
-                    n_anomalies=int(np.sum(pred.flags[drop:])),
-                )
-            else:
-                aligned[alg] = pred
-        model_predictions = aligned
+        model_predictions = self._align_predictions(model_predictions)
 
         # Recompute first_alg / n_rows after alignment.
         first_alg = next(iter(model_predictions))
@@ -241,6 +250,7 @@ class EnsembleEngine:
         """Compute weighted scores (unthresholded) for threshold calibration."""
         if not model_predictions:
             return np.zeros(0)
+        model_predictions = self._align_predictions(model_predictions)
         first_alg = next(iter(model_predictions))
         n_rows = len(model_predictions[first_alg].timestamps)
 

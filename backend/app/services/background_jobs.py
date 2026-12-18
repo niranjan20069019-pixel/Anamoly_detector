@@ -33,34 +33,40 @@ class JobRecord:
 
 
 class BackgroundJobProcessor:
-    """Processes async jobs on a single background worker thread."""
+    """Processes async jobs on multiple background worker threads."""
 
-    def __init__(self) -> None:
+    def __init__(self, num_workers: int = 3) -> None:
         self._queue: "queue.Queue[Optional[tuple[str, Coroutine]]]" = queue.Queue()
         self._jobs: dict[str, JobRecord] = {}
-        self._thread: Optional[threading.Thread] = None
+        self._threads: list[threading.Thread] = []
+        self._num_workers = num_workers
         self._running = False
         self._lock = threading.Lock()
 
     # -- lifecycle -----------------------------------------------------
 
     def start(self) -> None:
-        """Start the worker thread with its own event loop."""
+        """Start worker threads each with their own event loop."""
         if self._running:
             return
         self._running = True
-        self._thread = threading.Thread(target=self._worker_loop, daemon=True)
-        self._thread.start()
+        for i in range(self._num_workers):
+            t = threading.Thread(target=self._worker_loop, daemon=True, name=f"bg-worker-{i}")
+            t.start()
+            self._threads.append(t)
+        logger.info("Started %d background worker threads", self._num_workers)
 
     def stop(self) -> None:
-        """Signal the worker to stop and wait for it to exit."""
+        """Signal all workers to stop and wait for them to exit."""
         if not self._running:
             return
         self._running = False
-        self._queue.put(None)  # sentinel
-        if self._thread:
-            self._thread.join(timeout=5)
-            self._thread = None
+        # Send one sentinel per worker
+        for _ in self._threads:
+            self._queue.put(None)
+        for t in self._threads:
+            t.join(timeout=5)
+        self._threads.clear()
 
     # -- job submission -------------------------------------------------
 
@@ -113,5 +119,5 @@ class BackgroundJobProcessor:
             loop.close()
 
 
-# Singleton instance
-job_processor = BackgroundJobProcessor()
+# Singleton instance — 3 parallel workers so multiple analyses can run concurrently
+job_processor = BackgroundJobProcessor(num_workers=3)

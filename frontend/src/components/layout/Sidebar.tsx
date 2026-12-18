@@ -1,96 +1,80 @@
-import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
-  LayoutDashboard,
-  Upload,
-  Activity,
-  ShieldAlert,
-  Bot,
-  ChevronLeft,
+  LayoutDashboard, Upload, Activity, ShieldAlert,
+  Bot, X, TrendingUp, Home,
 } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 const navItems = [
-  { path: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { path: '/upload', label: 'Upload Dataset', icon: Upload },
-  { path: '/analysis', label: 'Analysis', icon: Activity },
+  { path: '/',          label: 'Home',      icon: Home },
+  { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { path: '/upload',    label: 'Upload Dataset', icon: Upload },
+  { path: '/chart',     label: 'Charts',    icon: TrendingUp },
+  { path: '/analysis',  label: 'Analysis',  icon: Activity },
   { path: '/anomalies', label: 'Anomalies', icon: ShieldAlert },
-  { path: '/models', label: 'Models', icon: Bot },
+  { path: '/models',    label: 'Models',    icon: Bot },
 ]
 
-interface NavItemProps {
-  path: string
-  label: string
-  icon: React.ElementType
-  isActive: boolean
+interface SidebarProps {
+  isOpen: boolean
+  onClose: () => void
 }
 
-function NavItem({ path, label, icon: Icon, isActive }: NavItemProps) {
-  return (
-    <Link
-      to={path}
-      className={`
-        flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all
-        ${isActive ? 'bg-blue-600/10 text-blue-600 border-r-2 border-blue-600' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}
-      `}
-    >
-      <Icon className={cnIcon(isActive ? 'text-blue-600' : 'text-gray-400', 'w-5 h-5')} />
-      {label}
-    </Link>
-  )
-}
-
-function cnIcon(...classes: (string | undefined | null | boolean)[]) {
-  return classes.filter(Boolean).join(' ')
-}
-
-export function Sidebar() {
+export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const location = useLocation()
-  const [isCollapsed, setIsCollapsed] = useState(false)
+  if (!isOpen) return null
 
   return (
-    <aside
-      className={`
-        fixed left-0 top-16 bottom-0 z-40 flex flex-col transition-all duration-300
-        border-r border-border bg-background/50 backdrop-blur-md
-        ${isCollapsed ? 'w-16 md:translate-x-0' : 'w-64 md:translate-x-0'}
-      `}
-    >
-      <div className="flex items-center justify-between p-4 border-b border-border">
-        <span className="font-bold text-lg tracking-tight text-blue-600">
-          {isCollapsed ? 'T' : 'TSAD'}
-        </span>
-        <button
-          onClick={() => setIsCollapsed((prev) => !prev)}
-          className="md:hidden p-1.5 text-muted-foreground hover:text-foreground"
-          aria-label="Toggle sidebar"
-        >
-          <ChevronLeft className={`w-5 h-5 ${isCollapsed ? 'rotate-180' : ''}`} />
-        </button>
-      </div>
+    <>
+      <div
+        className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <aside className="fixed left-0 top-0 bottom-0 z-50 w-64 flex flex-col bg-background border-r border-border shadow-xl md:hidden">
+        <div className="flex items-center justify-between px-4 h-14 border-b border-border">
+          <Link to="/" className="flex items-center gap-2 font-bold text-sm" onClick={onClose}>
+            <span className="w-6 h-6 rounded-md bg-blue-600 flex items-center justify-center text-white text-[10px] font-black">TS</span>
+            <span>TSAD</span>
+          </Link>
+          <button onClick={onClose} className="p-1.5 text-muted-foreground hover:text-foreground rounded-md" aria-label="Close">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
-      {!isCollapsed && (
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+        <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon
+            const isActive =
+              item.path === '/'
+                ? location.pathname === '/'
+                : location.pathname.startsWith(item.path)
             return (
-              <NavItem
+              <Link
                 key={item.path}
-                path={item.path}
-                label={item.label}
-                icon={Icon}
-                isActive={location.pathname === item.path}
-              />
+                to={item.path}
+                onClick={onClose}
+                className={cn(
+                  'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all',
+                  isActive
+                    ? 'bg-blue-600 text-white'
+                    : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                )}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                {item.label}
+              </Link>
             )
           })}
         </nav>
-      )}
 
-      <div className="p-4 border-t border-border">
-        <div className="text-[10px] font-medium text-muted-foreground tracking-wider uppercase mb-3">
-          Time Series Anomaly Detector
+        <div className="p-4 border-t border-border">
+          <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+            Time Series Anomaly Detector
+          </p>
+          <p className="text-xs text-muted-foreground mt-0.5">v2.0.0 · 6 models</p>
         </div>
-        <div className="text-xs text-muted-foreground">v1.0.0</div>
-      </div>
-    </aside>
+      </aside>
+    </>
   )
 }

@@ -1,0 +1,7 @@
+{
+    "input_sequence_length": 60,
+    "forecast_horizon": 10,
+    "hidden_dim": 128,
+    "num_layers": 2,
+    "dropout": 0.2
+}

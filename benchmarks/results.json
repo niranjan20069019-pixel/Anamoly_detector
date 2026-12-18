@@ -1,0 +1,55 @@
+{
+  "rows_benchmarks": {
+    "5000": {
+      "rows": 5000,
+      "csv_load": {
+        "rows": 5000,
+        "seconds": 0.0123,
+        "rows_per_second": 405519,
+        "peak_memory_mb": 0.68
+      },
+      "windowing": {
+        "rows": 5000,
+        "windows": 4971,
+        "vectorized_seconds": 0.0005,
+        "naive_loop_seconds": 0.0026,
+        "speedup": 4.8
+      },
+      "models": {
+        "robust_zscore_train_predict_seconds": 0.0047,
+        "isolation_forest_train_predict_seconds": 0.168,
+        "lstm_train_seconds": 24.8022,
+        "lstm_inference_seconds": 0.29234957695007324,
+        "lstm_windows_scored": 4971,
+        "usad_train_seconds": 34.5197,
+        "usad_inference_seconds": 0.364,
+        "usad_windows_scored": 4971
+      },
+      "ensemble": {
+        "cold_train_and_score_seconds": 0.706,
+        "warm_artifact_reuse_seconds": 0.68,
+        "reuse_speedup": 1.0,
+        "cold_anomalies": 50,
+        "warm_anomalies": 50,
+        "peak_memory_mb": 9.19
+      }
+    },
+    "50000": {
+      "rows": 50000,
+      "csv_load": {
+        "rows": 50000,
+        "seconds": 0.0438,
+        "rows_per_second": 1140863,
+        "peak_memory_mb": 6.43
+      },
+      "windowing": {
+        "rows": 50000,
+        "windows": 49971,
+        "vectorized_seconds": 0.0018,
+        "naive_loop_seconds": 0.0203,
+        "speedup": 11.6
+      }
+    }
+  },
+  "generated_at_utc": "2026-12-18T07:17:03.007094+00:00"
+}

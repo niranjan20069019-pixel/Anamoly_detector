@@ -18,7 +18,12 @@ class AnomalyEventOut(BaseModel):
     anomaly_score: float
     threshold: float
     severity: str
-    feature_values: Optional[dict[str, Any]]
+    category: str = "WARNING"
+    model_name: Optional[str] = None
+    sensor: Optional[str] = None
+    explanation: Optional[str] = None
+    is_sensor_fault: bool = False
+    feature_values: Optional[dict[str, Any]] = None
 
 
 class AnomalyListResponse(BaseModel):

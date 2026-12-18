@@ -33,8 +33,8 @@ class LSTMConfig:
     dropout: float = 0.0
     learning_rate: float = 1e-3
     batch_size: int = 32
-    epochs: int = 50
-    early_stopping_patience: int = 5
+    epochs: int = 20
+    early_stopping_patience: int = 3
     device: str = "cpu"
 
 

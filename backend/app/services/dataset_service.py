@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import re
 import uuid
+from pathlib import Path
 from typing import Optional
 
 import pandas as pd
@@ -26,6 +27,9 @@ from app.schemas.dataset import (
     UploadValidationError,
 )
 from ml.src.data_loader import load_csv
+
+# Chunk size for streaming upload to disk (1 MiB)
+_STREAM_CHUNK = 1 * 1024 * 1024
 
 
 def _safe_filename(filename: str) -> str:
@@ -46,37 +50,88 @@ class DatasetService:
         upload_dir: str = "backend/uploads",
         max_upload_mb: int = 50,
     ) -> DatasetOut:
-        """Save uploaded CSV, validate it, and register the dataset."""
+        """Stream upload to disk, validate, and register the dataset.
+
+        Streams in 1 MiB chunks to avoid loading the entire file into memory
+        before writing. Validates file extension and CSV structure before
+        persisting.
+        """
         os.makedirs(upload_dir, exist_ok=True)
 
-        # Enforce file size limit
-        contents = await upload_file.read()
-        size_mb = len(contents) / (1024 * 1024)
-        if size_mb > max_upload_mb:
-            raise ValueError(
-                f"File too large: {size_mb:.1f} MB (max {max_upload_mb} MB)."
-            )
-
-        # Must be a CSV
-        if not upload_file.filename or not upload_file.filename.lower().endswith(
-            ".csv"
-        ):
+        # Must be a CSV (extension check before reading anything)
+        if not upload_file.filename or not upload_file.filename.lower().endswith(".csv"):
             raise ValueError("Only CSV files are accepted.")
 
-        # Safe server-side filename
+        max_bytes = max_upload_mb * 1024 * 1024
         safe_name = _safe_filename(upload_file.filename)
         stored_path = os.path.abspath(os.path.join(upload_dir, safe_name))
-        with open(stored_path, "wb") as f:
-            f.write(contents)
 
-        # Validate CSV via ml.data_loader
+        # Stream to disk in chunks; check for LFS pointer and size limit early.
+        total_bytes = 0
+        lfs_checked = False
+        comma_found = False
+        try:
+            with open(stored_path, "wb") as out_f:
+                while True:
+                    chunk = await upload_file.read(_STREAM_CHUNK)
+                    if not chunk:
+                        break
+                    total_bytes += len(chunk)
+                    if total_bytes > max_bytes:
+                        out_f.close()
+                        try:
+                            os.remove(stored_path)
+                        except OSError:
+                            pass
+                        raise ValueError(
+                            f"File too large: > {max_upload_mb} MB limit."
+                        )
+                    # LFS pointer check on first chunk
+                    if not lfs_checked:
+                        lfs_checked = True
+                        header = chunk[:100].decode("utf-8", errors="replace")
+                        if header.startswith("version https://git-lfs.github.com/spec/"):
+                            out_f.close()
+                            try:
+                                os.remove(stored_path)
+                            except OSError:
+                                pass
+                            raise ValueError(
+                                "This file is a Git LFS pointer, not a real CSV. "
+                                "Run 'git lfs pull' in the dataset repository to fetch the real file."
+                            )
+                    # CSV structure check: must have commas in the first 4 KiB
+                    if not comma_found and total_bytes <= 4096:
+                        if b"," in chunk[:4096]:
+                            comma_found = True
+                    out_f.write(chunk)
+        except ValueError:
+            raise
+        except Exception as exc:
+            try:
+                os.remove(stored_path)
+            except OSError:
+                pass
+            raise ValueError(f"Failed to save uploaded file: {exc}") from exc
+
+        if not comma_found and total_bytes <= 4096:
+            # Only 4 KiB or less uploaded and no comma found
+            try:
+                os.remove(stored_path)
+            except OSError:
+                pass
+            raise ValueError(
+                "File does not appear to be a valid CSV (no comma-separated values "
+                "found in the first 4 KB)."
+            )
+
+        # Validate CSV via ml.data_loader (reads from disk — no second memory copy)
         result = load_csv(
             path=stored_path,
             timestamp_column=timestamp_column,
             feature_columns=feature_columns,
         )
         if not result.is_valid:
-            # Remove invalid file
             try:
                 os.remove(stored_path)
             except OSError:
@@ -207,10 +262,14 @@ class DatasetService:
             c for c in df.columns
             if c not in numeric_cols and c not in timestamp_columns
         ]
-        # Also treat numeric columns that look like labels (0/1) as label candidates.
+        # Also treat numeric columns that look like labels (values within {0,1},
+        # including a single-class all-zero label column) as label candidates.
+        _label_alias_names = {"is_anomaly", "anomaly", "attack", "label", "target"}
         for c in list(numeric_cols):
             vals = df[c].dropna().unique()
-            if len(vals) == 2 and set(vals.tolist()).issubset({0, 1}):
+            looks_binary = len(vals) <= 2 and set(vals.tolist()).issubset({0, 1})
+            is_alias_named = c.lower() in _label_alias_names
+            if looks_binary and (len(vals) == 2 or is_alias_named):
                 label_candidates.append(c)
         # De-duplicate preserving order.
         seen = set()

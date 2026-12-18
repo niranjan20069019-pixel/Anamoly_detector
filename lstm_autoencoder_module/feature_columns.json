@@ -1,0 +1,8 @@
+[
+    "Sensor_Temperature",
+    "Sensor_Pressure",
+    "Sensor_Flow_Rate",
+    "Sensor_Vibration",
+    "Sensor_Voltage",
+    "Sensor_Current"
+]

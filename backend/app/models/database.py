@@ -6,14 +6,13 @@ Defines the core domain tables:
 - analysis_runs
 - anomaly_events
 
-Uses foreign keys, indexes, and JSON columns for flexible metadata.
+Compatible with both SQLite (development) and PostgreSQL (production).
 """
 
 from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
-from uuid import uuid4
 
 from sqlalchemy import (
     DateTime,
@@ -21,11 +20,10 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    JSON,
     String,
-    Text,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -43,7 +41,7 @@ class Dataset(Base):
     stored_path: Mapped[str] = mapped_column(String(512), nullable=False)
     row_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     timestamp_column: Mapped[str] = mapped_column(String(100), nullable=False)
-    feature_columns: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    feature_columns: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -58,7 +56,7 @@ class Dataset(Base):
 
 
 class ModelVersion(Base):
-    """Saved model artifact metadata (LSTM Autoencoder, Isolation Forest, etc.)."""
+    """Saved model artifact metadata."""
 
     __tablename__ = "model_versions"
 
@@ -67,8 +65,8 @@ class ModelVersion(Base):
     algorithm: Mapped[str] = mapped_column(String(50), nullable=False, default="lstm_autoencoder")
     artifact_path: Mapped[str] = mapped_column(String(512), nullable=False)
     scaler_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
-    feature_schema: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
-    window_size: Mapped[int] = mapped_column(Integer, nullable=True)
+    feature_schema: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    window_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
     threshold: Mapped[float | None] = mapped_column(Float, nullable=True)
     metadata_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -98,12 +96,18 @@ class AnalysisRun(Base):
         Integer, ForeignKey("model_versions.id", ondelete="SET NULL"), nullable=True, index=True
     )
     status: Mapped[str] = mapped_column(String(50), nullable=False, default="pending")
+    # Stage-level progress for frontend polling
+    stage: Mapped[str | None] = mapped_column(String(80), nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     total_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     anomaly_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     duration_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
-    metrics: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    metrics: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Dataset profiling results (populated before model selection)
+    profile_result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Intelligent model selection result
+    model_selection: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     dataset: Mapped["Dataset"] = relationship("Dataset", back_populates="analysis_runs")
     model_version: Mapped[ModelVersion | None] = relationship(
@@ -131,8 +135,20 @@ class AnomalyEvent(Base):
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     anomaly_score: Mapped[float] = mapped_column(Float, nullable=False)
     threshold: Mapped[float] = mapped_column(Float, nullable=False)
-    severity: Mapped[str] = mapped_column(String(20), nullable=False, default="medium")
-    feature_values: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    # Severity: NORMAL / WARNING / CRITICAL / SENSOR FAULT CANDIDATE
+    severity: Mapped[str] = mapped_column(String(30), nullable=False, default="WARNING")
+    # Detailed category from assessment engine
+    category: Mapped[str] = mapped_column(String(50), nullable=False, default="WARNING")
+    # Model(s) that detected this anomaly
+    model_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # Responsible sensor (if identified)
+    sensor: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # Explanation text
+    explanation: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    # Sensor values at this timestamp
+    feature_values: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Whether this was flagged as a sensor fault
+    is_sensor_fault: Mapped[bool] = mapped_column(Integer, nullable=False, default=0)
 
     analysis_run: Mapped["AnalysisRun"] = relationship("AnalysisRun", back_populates="anomaly_events")
 

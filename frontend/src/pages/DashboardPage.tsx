@@ -153,11 +153,11 @@ export function DashboardPage() {
                     outerRadius={90}
                     label
                   >
-                    <Tooltip />
                     {Object.entries(stats.anomaly_distribution).map(([,], i) => (
                       <Cell key={`cell-${i}`} fill={COLORS[i % COLORS.length]} />
                     ))}
                   </Pie>
+                  <Tooltip />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -170,19 +170,19 @@ export function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="h-64 w-full">
-              <BarChart
-                width={400}
-                height={300}
-                data={Object.entries(stats.runs_by_status).map(([name, value]) => ({
-                  name,
-                  value,
-                }))}
-              >
-                <XAxis dataKey="name" />
-                <YAxis />
-                <Tooltip />
-                <Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-              </BarChart>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={Object.entries(stats.runs_by_status).map(([name, value]) => ({
+                    name,
+                    value,
+                  }))}
+                >
+                  <XAxis dataKey="name" />
+                  <YAxis />
+                  <Tooltip />
+                  <Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
           </CardContent>
         </Card>

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -46,6 +44,11 @@ class AnomalyService:
                 anomaly_score=r.anomaly_score,
                 threshold=r.threshold,
                 severity=r.severity,
+                category=r.category,
+                model_name=r.model_name,
+                sensor=r.sensor,
+                explanation=r.explanation,
+                is_sensor_fault=bool(r.is_sensor_fault),
                 feature_values=r.feature_values,
             )
             for r in rows

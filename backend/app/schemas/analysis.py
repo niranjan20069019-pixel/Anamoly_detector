@@ -46,12 +46,15 @@ class AnalysisRunResponse(BaseModel):
     dataset_id: int
     model_version_id: Optional[int]
     status: str
+    stage: Optional[str] = None
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
     total_rows: int
     anomaly_count: int
     duration_seconds: Optional[float]
     metrics: Optional[dict[str, Any]]
+    profile_result: Optional[dict[str, Any]] = None
+    model_selection: Optional[dict[str, Any]] = None
 
     @field_serializer("started_at", "completed_at")
     def _serialize_dt(self, v) -> Optional[str]:
@@ -69,6 +72,7 @@ class AnalysisListItem(BaseModel):
     model_version_id: Optional[int]
     model_name: Optional[str]
     status: str
+    stage: Optional[str] = None
     anomaly_count: int
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
@@ -89,12 +93,15 @@ class AnalysisRunDetail(BaseModel):
     model_version_id: Optional[int]
     model_name: Optional[str]
     status: str
+    stage: Optional[str] = None
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
     total_rows: int
     anomaly_count: int
     duration_seconds: Optional[float]
     metrics: Optional[dict[str, Any]]
+    profile_result: Optional[dict[str, Any]] = None
+    model_selection: Optional[dict[str, Any]] = None
 
     @field_serializer("started_at", "completed_at")
     def _serialize_dt(self, v) -> Optional[str]:
