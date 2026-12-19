@@ -19,12 +19,10 @@ from app.api.deps import DbSession
 from app.core.config import settings
 from app.schemas.common import PaginationMeta
 from app.schemas.dataset import (
-    DatasetCreate,
     DatasetInspection,
     DatasetListItem,
     DatasetOut,
     DatasetPreview,
-    UploadValidationError,
 )
 from app.services import dataset_service
 

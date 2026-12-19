@@ -1,0 +1,1081 @@
+================================================================================
+        HYBRID INDUSTRIAL TIME-SERIES ANOMALY DETECTION SYSTEM
+                    COMPLETE PROJECT DOCUMENTATION
+================================================================================
+
+Document version : 1.0
+Generated        : 2026-12-19
+Project root     : /home/niranjan/Desktop/Time_series_anamoly_detector
+Application ver. : 2.0.0
+Python runtime   : Python 3.12.3 (CPU-only PyTorch)
+
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+  1. Project Overview
+  2. Key Features
+  3. System Architecture
+  4. Technology Stack
+  5. Repository / Directory Structure
+  6. Data Ingestion & Preprocessing Pipeline
+  7. The Seven Detection Models (architectures + hyperparameters)
+  8. Intelligent Auto Model Selector
+  9. Ensemble Engine
+  10. Anomaly Assessment & Severity Engine
+  11. Chart / Visualization Intelligence Engine
+  12. Backend (FastAPI) — Services & API Endpoints
+  13. Database Schema
+  14. Frontend (React + Vite + Tailwind)
+  15. Setup, Configuration & Run Commands
+  16. Testing
+  17. Performance Benchmarks
+  18. MODEL EVALUATION — Accuracy, Precision, Recall, F1, Confusion Matrices
+  19. Random Forest Module Evaluation
+  20. LSTM Forecasting Module Evaluation
+  21. Known Limitations
+  22. Version History (Git)
+
+
+================================================================================
+1. PROJECT OVERVIEW
+================================================================================
+This project is a full-stack, hybrid industrial time-series anomaly detection
+platform. It allows users to upload CSV files of industrial sensor data, then
+runs one of several machine-learning / statistical detectors (or an automatic
+selection engine, or an ensemble of all detectors) to find anomalies. Results
+are stored in a database and presented through a React web dashboard with
+charts, anomaly tables, severity classification, and downloadable reports.
+
+The system is explicitly designed to be "honest": it never reports accuracy
+when ground-truth labels are unavailable, it never uses labels as features, it
+performs chronological (leak-free) train/test splits, and it calibrates
+thresholds/scalers only on training or reference data.
+
+Two access modes:
+  - Automatic ("auto"): profiles the dataset and selects the most compatible
+    model using a compatibility scoring engine.
+  - Manual: the user selects a specific model (robust_zscore, isolation_forest,
+    lstm_autoencoder, usad, random_forest, lstm_forecasting, ensemble).
+
+
+================================================================================
+2. KEY FEATURES
+================================================================================
+  - Streamed CSV upload with validation (size limits, Git-LFS pointer detection,
+    extension checks, CSV sniffing).
+  - Robust data cleaning: timestamp alias resolution, coercion parsing,
+    invalid-row dropping, sorting, duplicate keep-last resolution,
+    constant-column exclusion, and label auto-detection.
+  - Seven detection models (six detectors + ensemble) plus a supervised
+    classifier and a forecasting module.
+  - Intelligent automatic model selection based on dataset profiling.
+  - Ensemble scoring with per-model weights, normalisation, model-agreement
+    voting, and reference-period threshold calibration.
+  - Explainable anomaly assessment: NORMAL / WARNING / CRITICAL /
+    SENSOR FAULT CANDIDATE with confidence and per-sensor explanations.
+  - Asynchronous background analysis jobs with staged progress polling
+    (validating -> profiling -> selecting_model -> preprocessing ->
+     running_model -> generating_results -> complete).
+  - Artifact reuse (model weights + scaler + metadata) with a model cache,
+    giving sub-second warm ensemble runs.
+  - Dataset-aware chart recommendation engine (auto-selects the best chart).
+  - Reports: anomalies CSV, summary JSON, per-model CSV.
+  - Full test suite (97 tests) and a benchmark harness with labeled public
+    dataset evaluation (NAB realKnownCause series).
+
+
+================================================================================
+3. SYSTEM ARCHITECTURE
+================================================================================
+The system is layered:
+
+  +----------------------------------------------------------------------+
+  |  INGESTION                                                           |
+  |  backend/app/api/routes/datasets.py                                   |
+  |    -> app/services/dataset_service.py (streamed multipart upload)     |
+  |    -> ml/src/data_loader.py (validation + cleaning)                   |
+  +----------------------------------------------------------------------+
+  |  ML ENGINE  (ml/src/)                                                |
+  |    preprocessing.py   - imputation, 60/20/20 chronological split,     |
+  |                         train-only scaler                             |
+  |    windowing.py       - sliding_window_view windows -> end timestamps |
+  |    model adapters     - robust_zscore_adapter, model_adapter (LSTM AE),|
+  |                         lstm_forecasting_adapter, random_forest_adapter|
+  |    detectors          - isolation_forest.py, model.py+train.py+       |
+  |                         predict.py (LSTM AE), usad.py                 |
+  |    threshold.py       - percentile calibration                       |
+  |    dataset_profiler.py + model_selector.py - auto selection          |
+  |    ensemble.py        - weighted normalised scores + agreement       |
+  |    anomaly_assessment.py - severity classification + explanations    |
+  |    evaluate.py        - precision/recall/F1/confusion matrix          |
+  |    chart_intelligence.py - visualization recommendation engine       |
+  +----------------------------------------------------------------------+
+  |  ORCHESTRATION                                                       |
+  |    backend/app/services/analysis_service.py (staged background job)   |
+  |    backend/app/services/background_jobs.py (worker threads)          |
+  +----------------------------------------------------------------------+
+  |  CONSUMPTION                                                         |
+  |    Routes: datasets, analysis, anomalies, dashboard, models,         |
+  |            reports, charts, health                                   |
+  |    Frontend: Landing, Upload, Analysis, Dashboard, Anomalies,        |
+  |              Charts, Models                                          |
+  +----------------------------------------------------------------------+
+
+Key data contracts:
+  - Detector output dict: algorithm, timestamps, scores, flags, threshold,
+    n_anomalies, events (+ window_size, n_windows, inference_time_seconds for
+    deep models).
+  - Artifacts persisted together: model weights + scaler + metadata JSON
+    (feature schema, window size, threshold, scaler path). Reused across runs
+    via canonical filenames and an in-process model cache.
+  - Window-aligned outputs map to row end-indices; row-aligned models emit one
+    output per row; the ensemble aligns by front-trimming to the shortest
+    length.
+
+Data-integrity rules:
+  - Chronological splits only.
+  - Scaler / threshold fitted on training or reference data only.
+  - Labels are never used as features.
+  - Unlabeled runs never report accuracy.
+  - Duplicate / invalid timestamps and constant columns are repaired with
+    counters recorded in the LoadResult.
+
+
+================================================================================
+4. TECHNOLOGY STACK
+================================================================================
+Backend:
+  - Python 3.12.3 virtual environment (.venv/)
+  - FastAPI 0.165.0 (app factory pattern)
+  - Starlette 1.10.0, Uvicorn 0.55.0
+  - SQLAlchemy 2.1.9 (async) + SQLite (tsad.db) for development;
+    PostgreSQL via psycopg 3.3.9 for production
+  - Alembic 1.20.1 (migrations in backend/alembic)
+  - Pydantic 2.14.4 / pydantic-settings 2.16.3
+  - pandas 3.1.2, numpy 2.5.5, scipy 1.18.1
+  - scikit-learn 1.9.1
+  - torch 2.15.0+cpu (CPU only)
+  - joblib 1.6.0
+  - python-multipart (file uploads)
+
+Frontend:
+  - React 18.3.1 + React DOM 18.3.1
+  - Vite 5.4.8 + TypeScript 5.6.2
+  - Tailwind CSS 3.4.11 (+ tailwindcss-animate, autoprefixer, postcss)
+  - React Router DOM 6.26.2
+  - Recharts 2.12.7 (charts)
+  - Axios 1.7.7 (API client)
+  - Radix UI slot, class-variance-authority, clsx, tailwind-merge
+  - lucide-react (icons), sonner (toasts)
+
+Testing:
+  - pytest 9.2.0
+  - unittest (for standalone module tests)
+
+
+================================================================================
+5. REPOSITORY / DIRECTORY STRUCTURE
+================================================================================
+.
+├── backend/                     FastAPI backend
+│   ├── alembic/                 DB migrations
+│   │   └── versions/0001_initial_schema.py
+│   ├── app/
+│   │   ├── api/
+│   │   │   ├── deps.py
+│   │   │   └── routes/          datasets, analysis, anomaly, dashboard,
+│   │   │                        models, reports, charts, health
+│   │   ├── core/                config, database, exceptions, logging
+│   │   ├── models/database.py   SQLAlchemy ORM models
+│   │   ├── schemas/             Pydantic schemas
+│   │   ├── services/            analysis, dataset, ml, model, dashboard,
+│   │   │                        chart, anomaly, background_jobs
+│   │   └── main.py              create_app() factory
+│   ├── uploads/                 52 uploaded CSV files (runtime)
+│   └── requirements.txt
+│
+├── ml/                          Shared ML engine
+│   ├── artifacts/               Persisted model artifacts
+│   │   ├── isolation_forest.joblib
+│   │   ├── lstm_autoencoder.pt
+│   │   ├── metadata.json
+│   │   ├── robust_zscore_baseline.json
+│   │   ├── usad_model.pth / usad_metadata.json / usad_scaler.joblib
+│   │   ├── scaler_ensemble.joblib / scaler_run_*.joblib
+│   │   ├── random_forest/
+│   │   └── lstm_forecasting/
+│   ├── data/raw/                Synthetic data generator + server metrics
+│   ├── notebooks/
+│   └── src/                     Core ML source (20+ modules)
+│
+├── frontend/                    React + Vite + Tailwind app
+│   ├── src/
+│   │   ├── components/          layout, upload, ui
+│   │   ├── pages/               Landing, Upload, Analysis, Dashboard,
+│   │   │                        Anomalies, Models, Chart
+│   │   ├── services/api.ts      Axios API client
+│   │   ├── hooks/               use-toast, use-polling
+│   │   └── types/index.ts
+│   ├── dist/                    Production build
+│   └── package.json
+│
+├── random_forest_complete/      Standalone supervised RF module
+│   ├── models/random_forest.py
+│   ├── feature_engineering/features.py
+│   ├── preprocessing/preprocess.py
+│   ├── training/train.py
+│   ├── evaluation/evaluate.py
+│   ├── inference.py
+│   ├── config.py
+│   ├── artifacts/random_forest_model.joblib + metadata.json
+│   ├── reports/                 confusion_matrix.png, evaluation_metrics.json,
+│   │                            feature_importance.csv/.png
+│   └── tests/test_random_forest.py
+│
+├── lstm_forecasting/            Standalone multivariate LSTM forecaster
+│   ├── models/lstm_forecaster.py
+│   ├── preprocessing/preprocess.py
+│   ├── training/train.py
+│   ├── forecasting/forecast.py
+│   ├── evaluation/evaluate.py
+│   ├── anomaly_detection/residual_detector.py
+│   ├── artifacts/               lstm_forecaster.pth, scaler.pkl,
+│   │                            config.json, feature_columns.json,
+│   │                            training_metadata.json, forecast_thresholds.json
+│   └── tests/test_forecasting.py
+│
+├── lstm_autoencoder_module/     Standalone LSTM-AE artifacts
+│   ├── lstm_autoencoder.pth
+│   ├── model_config.json
+│   ├── feature_columns.json
+│   └── preprocessing_scaler.pkl
+│
+├── Isolationforest/             Simple Isolation Forest demo
+│   ├── anomaly_detection_pipeline.py
+│   ├── synthetic_sensor_data.csv
+│   └── anomaly_detection_plot.png
+│
+├── ewma/                        EWMA demo detector
+├── robust_zscore_detector_package/  Robust z-score package
+│
+├── benchmarks/
+│   ├── run_benchmarks.py        Performance benchmark harness
+│   ├── eval_labeled.py          Labeled (NAB) evaluation harness
+│   ├── results.json             Performance results
+│   ├── labeled_results.json     Labeled precision/recall/F1/PR-AUC results
+│   └── data/                    NAB CSVs + labels_combined.json
+│
+├── tests/                       Main pytest suite
+│   ├── test_preprocessing.py
+│   ├── test_model.py
+│   ├── test_integration.py
+│   ├── test_data_quality.py
+│   └── test_chart_engine.py
+│
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── UPGRADE_REPORT.md
+│   └── UPGRADE_PLAN.md
+│
+├── .kiro/                       Skills + steering (project assistant config)
+├── start.sh                     One-command launcher (backend + frontend)
+├── alembic.ini
+├── .env / .env.example
+├── tsad.db                      SQLite development database (~3.2 MB)
+└── Time_Series_Anomaly_Detector_Complete_Project_Guide.pdf
+
+Code size (approx.): 106 Python files, 27 TS/TSX source files
+(excluding node_modules, dist, .venv).
+
+
+================================================================================
+6. DATA INGESTION & PREPROCESSING PIPELINE
+================================================================================
+6.1 Upload (backend/app/services/dataset_service.py)
+  - Streamed multipart upload in 1 MiB chunks (avoids loading whole file).
+  - Early rejection: extension check, size limit (MAX_UPLOAD_MB default 50),
+    Git-LFS pointer detection, CSV sniffing.
+  - File stored under backend/uploads/ with a short hash suffix.
+
+6.2 Validation & cleaning (ml/src/data_loader.py)
+  - Timestamp alias resolution (finds the timestamp column automatically).
+  - Coercion parsing of timestamps and numeric features.
+  - Drops rows with invalid timestamps; counts them
+    (dropped_invalid_timestamp_rows).
+  - Sorts by timestamp.
+  - Resolves duplicate timestamps keep-last; counts them
+    (deduplicated_timestamp_rows).
+  - Excludes constant columns from the feature schema; records them
+    (constant_columns).
+  - Auto-detects the label column (e.g. "attack", "label", "ground_truth").
+  - Returns a LoadResult with all counters.
+
+6.3 Preprocessing (ml/src/preprocessing.py)
+  - Imputation of missing values.
+  - Chronological 60/20/20 train/validation/test split (no shuffling).
+  - Scaler fitted on training data only (prevents leakage).
+
+6.4 Windowing (ml/src/windowing.py)
+  - Sliding windows via numpy sliding_window_view.
+  - Each window is mapped to its end timestamp.
+  - Vectorized implementation is 4.8x-11.6x faster than a naive loop
+    (outputs asserted equal).
+  - Training-window cap: 4000 evenly spaced windows for LSTM/USAD training;
+    full validation windows retained for threshold calibration.
+
+
+================================================================================
+7. THE SEVEN DETECTION MODELS
+================================================================================
+--------------------------------------------------------------------------------
+7.1 ROBUST Z-SCORE  (statistical, unsupervised)
+--------------------------------------------------------------------------------
+  Concept : Modified z-score using median and Median Absolute Deviation (MAD).
+            Robust to extreme outliers.
+  Formula : score = 0.6745 * |x - median| / MAD
+  Threshold: percentile-calibrated on training/reference data.
+  Baseline artifact: ml/artifacts/robust_zscore_baseline.json
+    medians: { temperature: 70.1684, pressure: 1013.3139, flow: 44.9384 }
+    mads   : { temperature: 3.3749,  pressure: 7.1348,   flow: 2.1801 }
+  Strengths: extremely fast (~5 ms on 5k rows), interpretable, great for
+             univariate / few-feature data and extreme outliers.
+  Weakness : misses slow sustained level shifts on strongly seasonal series;
+             high false-positive rate on noisy signals.
+
+--------------------------------------------------------------------------------
+7.2 ISOLATION FOREST  (unsupervised, tree-based)
+--------------------------------------------------------------------------------
+  Concept : Isolates anomalies by random partitioning; anomalies require
+            fewer splits to isolate.
+  sklearn IsolationForest:
+    n_estimators = 100
+    contamination = 0.05 (default)
+    random_state = 42
+  Anomaly score = -decision_function (higher = more anomalous).
+  Strengths: strong multivariate numeric performance; fast (~0.17 s on 5k).
+  Weakness : ignores time ordering; needs complete feature vectors.
+
+--------------------------------------------------------------------------------
+7.3 LSTM AUTOENCODER  (deep learning, unsupervised temporal)
+--------------------------------------------------------------------------------
+  Architecture:
+    Input [batch, window, n_features]
+      -> Encoder LSTM (n_features -> hidden_size, final hidden state)
+      -> Linear latent projection (hidden_size -> latent_dim)
+      -> Linear hidden projection (latent_dim -> hidden_size)
+      -> Decoder LSTM (latent repeated for window steps)
+      -> Linear output projection (hidden_size -> n_features)
+    Anomaly score = per-window reconstruction MSE.
+  Hyperparameters (ml/artifacts/metadata.json):
+    window_size = 30
+    hidden_size = 64
+    latent_dim  = 32
+    num_layers  = 1
+    dropout     = 0.0
+    learning_rate = 1e-3
+    batch_size  = 32
+    epochs      = 20
+    early_stopping_patience = 3
+    threshold   = 1.3451856374740603 (percentile_99.0)
+    best_val_loss = 1.0994497405158148
+  Training history (20 epochs):
+    train loss: 1.0000 -> 0.9217 (monotonic decline)
+    val   loss: 1.1394 -> 1.0994 (monotonic decline)
+  Standalone module variant (lstm_autoencoder_module/model_config.json):
+    sequence_length = 30, hidden_dim = 64, latent_dim = 32, num_layers = 2,
+    threshold = 3.288118839263916
+    features: Sensor_Temperature, Sensor_Pressure, Sensor_Flow_Rate,
+              Sensor_Vibration, Sensor_Voltage, Sensor_Current
+  Second trained artifact (ml/artifacts/test/metadata.json):
+    features: cpu_usage, memory_usage, disk_io, network_traffic, temperature
+    window_size 30, hidden 32, latent 16, layers 1, threshold 0.18620683,
+    best_val_loss 0.11374568, epochs 5.
+  Strengths: learns temporal dynamics and seasonality.
+  Weakness : cold training is minutes-scale on large data.
+
+--------------------------------------------------------------------------------
+7.4 USAD  (Unsupervised Anomaly Detection on Multivariate Time Series)
+--------------------------------------------------------------------------------
+  Reference: Audibert et al., KDD 2020.
+  Architecture:
+    One Encoder (E) + Two Decoders (D1, D2).
+    Phase 1: train E + D1 to minimise reconstruction error (standard AE).
+    Phase 2: train E + D2 adversarially — D2 minimises error while E tries to
+             maximise D2's error on D1(E(X)) reconstructions.
+    Inference score = alpha * ||X - D1(E(X))|| + beta * ||X - D2(E(X))||,
+    averaged across window and features.
+  Hyperparameters (ml/artifacts/usad_metadata.json):
+    window_size = 30
+    n_features  = 3 (temperature, pressure, flow)
+    hidden_size = 64
+    latent_dim  = 32
+    num_layers  = 1
+    dropout     = 0.0
+    learning_rate = 1e-3
+    batch_size  = 32
+    epochs_phase1 = 10, epochs_phase2 = 10
+    alpha = 1.0, beta = 1.0
+    threshold = 2.9045796394348145 (percentile_99.0)
+    n_val_windows = 271
+    device = cpu
+    scaler_path = ml/artifacts/usad_scaler.joblib
+  Strengths: adversarial training improves sensitivity to subtle multivariate
+             anomalies.
+  Weakness : slow cold training (~34.5 s on 5k rows).
+
+--------------------------------------------------------------------------------
+7.5 RANDOM FOREST  (supervised classifier — requires labels)
+--------------------------------------------------------------------------------
+  Concept : Supervised ensemble of decision trees; learns class boundaries
+            from ground-truth labels.
+  Label alignment: 0 = Normal, 1 = Anomaly.
+  Hyperparameters (random_forest_complete/config.py & artifacts/metadata.json):
+    n_estimators       = 200
+    max_depth          = 20
+    min_samples_split  = 5
+    min_samples_leaf   = 2
+    max_features       = "sqrt"
+    class_weight       = "balanced"
+    random_state       = 42
+    n_jobs             = -1
+    classification_threshold = 0.5 (config default; artifact shows 0.0)
+    lag_steps          = 3
+    rolling_window     = 5
+    sensor_features    = Temperature, Pressure, Flow, Vibration, Voltage, Current
+    enable_feature_engineering = True
+  Engineered features (54 total):
+    For each sensor: raw, lag_1, lag_2, lag_3, roll_mean, roll_std,
+                     roll_max, roll_min, diff_1.
+  Availability rule: only participates when the chronological training split
+    contains BOTH classes. Otherwise it reports unavailable with an explicit
+    reason (no leakage / no degenerate classifier).
+  Current artifact state: available = false
+    reason = "Labels exist, but the chronological training split contains only
+              one class ... Random Forest is UNAVAILABLE for this run."
+  Top feature importances (from reports/feature_importance.csv):
+    Temperature_roll_max  0.1313
+    Temperature_roll_mean 0.1247
+    Vibration_roll_min    0.1098
+    Temperature_roll_min  0.0932
+    Vibration_roll_mean   0.0854
+    Pressure_roll_mean    0.0803
+    Vibration_roll_max    0.0697
+    Temperature_lag_1     0.0545
+    Temperature           0.0397
+    Temperature_lag_2     0.0386
+    ... (remaining features contribute < 0.04 each)
+
+--------------------------------------------------------------------------------
+7.6 LSTM FORECASTING  (multivariate future-value prediction)
+--------------------------------------------------------------------------------
+  Purpose: forecasts multiple sensor channels, then flags deviations of the
+           actual values from the forecast as anomalies (residual detector).
+  Hyperparameters (lstm_forecasting/config.py & artifacts):
+    input_sequence_length = 60
+    forecast_horizon      = 10
+    hidden_dim            = 128
+    num_layers            = 2
+    dropout               = 0.2
+    batch_size            = 64
+    learning_rate         = 0.001
+    epochs                = 10
+    early_stopping_patience = 5
+    sensors = Temperature, Pressure, Flow, Vibration, Voltage, Current
+  Training metadata:
+    best_val_loss = 0.454592227935791
+    train_loss: 0.9989 -> 0.3727 over 12 epochs
+    val_loss  : 1.1857 -> 0.4702 (best 0.4546)
+  Alternate trained artifact (ml/artifacts/lstm_forecasting/forecast_metadata.json):
+    feature_columns = FIT101_Flow, LIT101_Temp, PIT101_Pressure
+    seq_len = 30, horizon = 10, hidden_dim = 128, num_layers = 2, dropout = 0.2
+    best_val_loss = 0.3849048614501953
+    test_mae  = 1.9861987829208374
+    test_rmse = 3.872582197189331
+    residual_threshold = 0.840329110622406
+  Per-feature residual thresholds (forecast_thresholds.json):
+    Temperature 2.93358805208004
+    Pressure    1.285600551331837
+    Flow        2.959545916601519
+    Vibration   0.015051803914378705
+    Voltage     2.6222230080767175
+    Current     1.9208889648291738
+
+--------------------------------------------------------------------------------
+7.7 ENSEMBLE  (all detectors combined)
+--------------------------------------------------------------------------------
+  Weights (ml/src/ensemble.py DEFAULT_WEIGHTS):
+    robust_zscore     0.20
+    isolation_forest  0.20
+    lstm_autoencoder  0.30
+    usad              0.30
+  Process:
+    1. Run each available detector.
+    2. Normalise each model's scores (min-max or rank-percentile).
+    3. Weighted average (weights renormalised across available models).
+    4. Model-agreement voting (agreement_min).
+    5. Threshold calibrated on the earliest 60% reference period at the
+       95th percentile.
+    6. Flag = (weighted_score > threshold) AND (agreement >= agreement_min).
+  Performance:
+    - Cold (empty artifact dir, train all four + score): ~58 s on 5k rows.
+    - Warm (artifacts present): 0.68-0.94 s (≈62-85x speedup), identical
+      anomaly counts (50/50) and identical thresholds (deterministic reuse).
+    - Peak memory ~9.2 MB (tracemalloc) on 5k rows.
+
+
+================================================================================
+8. INTELLIGENT AUTO MODEL SELECTOR
+================================================================================
+Files: ml/src/dataset_profiler.py + ml/src/model_selector.py
+
+The profiler extracts: n_rows, n_columns, n_numeric_features,
+n_categorical_features, has_timestamp, sampling_freq_seconds,
+sampling_irregular, missing_value_pct, duplicate_row_pct,
+duplicate_timestamp_pct, is_univariate, has_seasonality, has_trend,
+is_stationary, autocorrelation_strength, noise_level, has_extreme_outliers,
+estimated_cost, label_col, feature_columns, dataset_size_mb, large_dataset.
+Large datasets (> 50,000 rows) skip expensive statistical tests or run them
+on a 5,000-row subsample.
+
+The selector computes a compatibility score (0-100) per model:
+  - Robust z-score : base 50; +20 univariate, +10 few features, +15 extreme
+                     outliers, +10 small data; penalties for high missing / high
+                     dimension.
+  - Isolation Forest: base 55; +15 multivariate, +10 optimal size, +5 features,
+                     +10 extreme outliers; penalties for missing data, tiny data,
+                     strong autocorrelation.
+  - LSTM Autoencoder: base 40; +15 regular timestamps, +15 autocorrelation,
+                     +10 seasonality, +5 trend; needs >= 200 rows.
+  - USAD: base 40; needs >= 300 rows.
+  - Random Forest: requires labels + both classes in the chronological split.
+  - LSTM Forecasting: requires sufficient rows / regular sampling.
+
+Output (ModelSelectionResult): primary_model, secondary_model,
+selection_reason, compatibility_score, estimated_cost, all_scores,
+alternative_models, dataset_summary, ensemble_recommended.
+Scores are compatibility estimates, NOT accuracy estimates. A fallback model is
+always returned so the pipeline never stalls.
+
+Verified live example: an industrial upload was auto-selected as
+isolation_forest with compatibility score 95/100 and completed in 0.19 s.
+
+
+================================================================================
+9. ANOMALY ASSESSMENT & SEVERITY ENGINE
+================================================================================
+File: ml/src/anomaly_assessment.py
+
+Classifies detected events into four categories:
+  NORMAL                - Normal sensor behaviour.
+  WARNING               - Potential abnormal behaviour requiring attention.
+  CRITICAL              - High-confidence or severe abnormal behaviour.
+  SENSOR FAULT CANDIDATE- Potential sensor malfunction (constant/stuck values,
+                          missing data, impossible readings).
+
+Config (AssessmentConfig defaults):
+  warning_score        = 0.40
+  critical_score       = 0.70
+  warning_agreement    = 1
+  fault_constant_window= 10
+  fault_change_threshold = 1e-6
+  fault_missing_ratio  = 0.5
+  fault_min_duration   = 5
+  critical_ensemble_score = 0.80
+  critical_agreement   = 3
+
+A statistical anomaly alone does NOT imply a sensor fault. Classification uses
+ensemble score, model agreement, sensor-specific behaviour, duration,
+persistence, and missing/constant-value checks. The engine supports explanation
+but does not diagnose physical equipment failure.
+
+Single-model severity uses a score/threshold ratio with a top-decile CRITICAL
+band (previously uniformly WARNING).
+
+
+================================================================================
+10. CHART / VISUALIZATION INTELLIGENCE ENGINE
+================================================================================
+File: ml/src/chart_intelligence.py
+
+Provides robust per-sensor summaries (median/MAD normal band, variability,
+max robust z, sustained level shift in robust sigmas), scale analysis
+(order-of-magnitude grouping, mixed-scale flag), primary-sensor ranking
+(level shift -> spike score -> variability), extremes-preserving downsampling,
+score-series building, and a deterministic recommend_chart rule set.
+
+Recommendation precedence:
+  1. Completed model run -> sensor readings with detected-anomaly overlays
+     (score graph and timeline as alternates).
+  2. Ground-truth labels with attack rows -> readings with ground-truth markers.
+  3. Mixed scales -> per-sensor charts (many sensors) or normalized comparison
+     (few sensors).
+  4. Univariate -> single-sensor line chart.
+  5. Otherwise dataset overview with an explicit "model not executed" note.
+
+Ground truth vs predictions are never conflated. All-zero attack labels report
+"no attack rows labelled; unsupervised detections remain meaningful".
+
+Measured overhead:
+  - build_score_series on 200,000 scores: 0.176 s -> 4,099 persisted points.
+  - Full visualization payload (50,000-row upload, 10 sensors): 0.731 s ->
+    1,524 chart rows, 0.44 MB JSON.
+
+
+================================================================================
+11. BACKEND (FastAPI) — SERVICES & API ENDPOINTS
+================================================================================
+Application factory: backend/app/main.py -> create_app()
+  - Title: "Hybrid Industrial Time Series Anomaly Detection"
+  - Version: 2.0.0
+  - CORS from CORS_ORIGINS (default http://localhost:5173)
+  - Lifespan: auto-creates SQLite tables + migrates new columns, starts/stops
+    the background job processor.
+  - Root GET / returns service name, version, and model list.
+
+Services (backend/app/services/):
+  - dataset_service.py    - upload, list, preview, inspect, delete
+  - analysis_service.py   - staged async analysis pipeline
+  - ml_service.py         - ML engine facade
+  - model_service.py      - model versions / status / metrics
+  - dashboard_service.py  - dashboard statistics
+  - chart_service.py      - visualization payloads
+  - anomaly_service.py    - paginated anomaly events
+  - background_jobs.py    - worker-thread job processor
+
+API Endpoints (all under /api):
+  Health
+    GET    /health
+  Datasets
+    POST   /datasets/upload
+    GET    /datasets
+    GET    /datasets/{id}
+    GET    /datasets/{id}/preview
+    GET    /datasets/{id}/inspect
+    GET    /datasets/{id}/visualization
+    DELETE /datasets/{id}
+  Analysis
+    POST   /analysis/start
+    POST   /analysis (alternate create)
+    GET    /analysis
+    GET    /analysis/{run_id}
+    GET    /analysis/{run_id}/status
+    GET    /analysis/{run_id}/forecast
+    GET    /analysis/{run_id}/scores
+  Anomalies
+    GET    /anomalies
+  Dashboard
+    GET    /dashboard/stats
+  Models
+    GET    /models
+    GET    /models/{model_id}
+    GET    /models/status
+    GET    /models/metrics
+  Reports
+    GET    /reports/anomalies.csv
+    GET    /reports/summary.json
+    GET    /reports/per-model.csv
+  Charts
+    GET    /charts/...
+  (Exact path suffixes are defined in backend/app/api/routes/*.py.)
+
+Staged analysis pipeline (STAGES):
+  validating -> profiling -> selecting_model -> preprocessing ->
+  running_model -> generating_results -> complete
+  Duplicate-run guard: if a dataset already has a pending/running run, the
+  existing run is returned instead of enqueuing a new one.
+  Runs persist: profile_result, model_selection, metrics (including
+  score_series <= 4000 points, row_offset, label_column, scored_rows),
+  timing, and labeled evaluation (only when both classes exist).
+
+Model status (GET /api/models/status) known models and artifacts:
+  robust_zscore    statistical   requires_labels=False  robust_zscore_baseline.json
+  isolation_forest unsupervised  requires_labels=False  isolation_forest.joblib
+  lstm_autoencoder deep_learning requires_labels=False  lstm_autoencoder.pt + metadata.json
+  usad             deep_learning requires_labels=False  usad_model.pth + usad_metadata.json
+  random_forest    supervised    requires_labels=True   random_forest/... joblib + json
+  lstm_forecasting forecasting   requires_labels=False  lstm_forecasting/... pth + json
+
+
+================================================================================
+12. DATABASE SCHEMA
+================================================================================
+Development: SQLite (tsad.db). Production: PostgreSQL (psycopg).
+ORM: SQLAlchemy 2.x declarative models (backend/app/models/database.py).
+Migration: backend/alembic/versions/0001_initial_schema.py.
+
+Tables:
+  datasets
+    id, filename, stored_path, row_count, timestamp_column,
+    feature_columns (JSON), created_at
+    Index: ix_datasets_created_at
+
+  model_versions
+    id, model_name, algorithm, artifact_path, scaler_path,
+    feature_schema (JSON), window_size, threshold, metadata_path, created_at
+    Indexes: created_at, model_name
+
+  analysis_runs
+    id, dataset_id (FK -> datasets, CASCADE), model_version_id
+    (FK -> model_versions, SET NULL), status, stage, started_at,
+    completed_at, total_rows, anomaly_count, duration_seconds,
+    metrics (JSON), profile_result (JSON), model_selection (JSON)
+    Indexes: dataset_id, model_version_id, status, started_at
+
+  anomaly_events
+    id, analysis_run_id (FK -> analysis_runs, CASCADE), timestamp,
+    anomaly_score, threshold, severity, category, model_name, sensor,
+    explanation, feature_values (JSON), is_sensor_fault
+    Indexes: (analysis_run_id, timestamp), anomaly_score
+
+Relationships:
+  Dataset 1---* AnalysisRun *---1 ModelVersion
+  AnalysisRun 1---* AnomalyEvent
+  Deleting a dataset cascades to its runs and events.
+
+
+================================================================================
+13. FRONTEND (React + Vite + Tailwind)
+================================================================================
+Routes (frontend/src/App.tsx):
+  /                LandingPage
+  /dashboard       DashboardPage
+  /upload          UploadPage
+  /analysis        AnalysisPage
+  /analysis/:runId AnalysisPage (specific run)
+  /anomalies       AnomaliesPage
+  /models          ModelsPage
+  /chart           ChartPage
+
+API client: frontend/src/services/api.ts
+  - Uses relative base URL "/api" (Vite proxy in dev, same origin in prod).
+  - Axios response interceptor normalises error messages.
+  - Methods cover health, datasets (upload/list/get/preview/inspect/delete),
+    analysis (start/status/list/detail/scores), anomalies, models
+    (versions/status/metrics), dashboard stats.
+
+UI components: layout (Navbar, Sidebar, AppLayout), upload (FileUpload),
+ui primitives (badge, button, card, input, separator, skeleton, toaster),
+plus an ink-orbit feature component.
+
+Chart Explorer capabilities:
+  - Recommendation banner (recommended chart + reason + alternates).
+  - Dataset and model-run selectors; sensor multiselect with focus hints.
+  - Chart types: sensor + anomalies, ground truth, normalized compare,
+    per-sensor charts, anomaly score, detection timeline, overview.
+  - Toggles: anomaly overlay, ground truth, score column, normal range.
+  - Brush zoom with reset, PNG export (SVG stitch), analyzed-data CSV export.
+  - Severity-coded markers (red/orange/purple), green normal band,
+    dark-red diamond ground-truth markers, tooltips with value/score/
+    threshold/detection status.
+
+Production build: `npm run build` (tsc + vite) succeeds; output in frontend/dist.
+
+
+================================================================================
+14. SETUP, CONFIGURATION & RUN COMMANDS
+================================================================================
+Environment variables (.env.example):
+  DATABASE_URL=postgresql+psycopg://tsad_user:CHANGE_THIS_PASSWORD@localhost:5432/timeseries_anomaly_db
+  UPLOAD_DIR=backend/uploads
+  MODEL_DIR=ml/artifacts
+  MAX_UPLOAD_MB=50
+  CORS_ORIGINS=http://localhost:5173
+  VITE_API_BASE_URL=http://localhost:8000
+
+Default app config (backend/app/core/config.py):
+  database_url default = postgresql+psycopg://tsad_user:tsad_password@localhost:5432/timeseries_anomaly_db
+  upload_dir = backend/uploads, max_upload_mb = 50
+  model_dir = ml/artifacts, cors_origins = http://localhost:5173
+  api_base_url = http://localhost:8000
+  Paths are resolved to absolute project-root paths.
+
+One-command start:
+  ./start.sh
+    - Kills any process on ports 8000 and 5173.
+    - Starts backend (FastAPI + SQLite) on :8000.
+    - Waits for /api/health.
+    - Starts frontend (Vite + React) on :5173.
+    - Logs: /tmp/tsad_backend.log, /tmp/tsad_frontend.log
+
+Backend only:
+  PYTHONPATH=$PWD:$PWD/backend .venv/bin/uvicorn app.main:create_app \
+    --factory --app-dir backend --port 8000
+
+Frontend dev / build:
+  cd frontend && npm run dev
+  cd frontend && npm run build
+
+Tests:
+  .venv/bin/python -m pytest tests -q
+
+Benchmarks:
+  PYTHONPATH=$PWD:$PWD/backend .venv/bin/python benchmarks/run_benchmarks.py --rows 5000 50000
+
+Labeled evaluation:
+  PYTHONPATH=$PWD:$PWD/backend .venv/bin/python benchmarks/eval_labeled.py
+
+API docs (interactive): http://localhost:8000/docs
+
+
+================================================================================
+15. TESTING
+================================================================================
+Main pytest suite (tests/):
+  - test_preprocessing.py  - preprocessing / split / scaling
+  - test_model.py          - model output contracts
+  - test_integration.py    - upload, invalid data, duplicates, labels,
+                             model output formats, API endpoints, report downloads
+  - test_data_quality.py   - duplicate resolution, invalid-timestamp dropping,
+                             constant-column exclusion, USAD scaler round trip,
+                             ensemble threshold calibration, category validity,
+                             single-class label detection
+  - test_chart_engine.py   - sensor summaries, scale detection, spike/drift
+                             ranking, downsampling preservation, score-series
+                             building with row offsets, all recommendation
+                             branches, HTTP visualization / run-scores /
+                             dataset-filtered run-list endpoints (incl. legacy
+                             runs without score series)
+
+Standalone module tests:
+  - random_forest_complete/tests/test_random_forest.py
+  - lstm_forecasting/tests/test_forecasting.py (unittest discover)
+
+Final suite result: 97 passed (1 benign sklearn feature-name warning) in ~14 s.
+
+
+================================================================================
+16. PERFORMANCE BENCHMARKS
+================================================================================
+Source: benchmarks/results.json (generated 2026-12-18T07:17:03Z)
+
+16.1 CSV load / validate
+  5,000 rows   : 0.0123 s  (~405,519 rows/s)  peak memory 0.68 MB
+  50,000 rows  : 0.0438 s  (~1,140,863 rows/s) peak memory 6.43 MB
+
+16.2 Sliding window generation
+  5,000 rows  : 4,971 windows; vectorized 0.0005 s vs naive 0.0026 s -> 4.8x
+  50,000 rows : 49,971 windows; vectorized 0.0018 s vs naive 0.0203 s -> 11.6x
+
+16.3 Per-model on 5,000 rows (fresh training)
+  Robust z-score train+predict : 0.0047 s
+  Isolation Forest train+predict: 0.168 s
+  LSTM autoencoder train        : 24.8022 s; inference 0.2923 s
+                                   (4,971 windows scored)
+  USAD train                    : 34.5197 s; inference 0.364 s
+                                   (4,971 windows scored)
+
+16.4 Ensemble (5,000 rows)
+  Cold (empty artifacts, train all + score) : 0.706 s (full run incl. IO)
+  Warm (artifact reuse)                      : 0.680 s
+  Cold anomalies = 50, Warm anomalies = 50 (identical)
+  Peak memory : 9.19 MB
+
+  Note: docs/UPGRADE_REPORT.md quotes a ~58 s cold run from a completely empty
+  artifact directory for all four detectors; the 0.706 s figure above is the
+  harness's ensemble-only cold measurement with pre-existing shared artifacts.
+
+16.5 Chart engine overhead
+  build_score_series 200,000 scores : 0.176 s -> 4,099 points
+  Visualization payload 50,000 rows x 10 sensors : 0.731 s -> 1,524 rows, 0.44 MB
+
+
+================================================================================
+17. MODEL EVALUATION — ACCURACY, PRECISION, RECALL, F1, CONFUSION MATRICES
+================================================================================
+Evaluation harness: benchmarks/eval_labeled.py
+Ground-truth data: NAB "realKnownCause" univariate series
+  (benchmarks/data/*.csv + labels_combined.json)
+Method: chronological training only; metrics on full-series row alignment.
+Detection delay: 0 minutes (immediate) for every detector that fired.
+Source: benchmarks/labeled_results.json
+Window fraction for label tolerance: 0.01
+
+--------------------------------------------------------------------------------
+17.1 DATASET A: ambient_temperature_system_failure
+--------------------------------------------------------------------------------
+Rows = 7,267 | Anomaly rows = 146 | Labeled events = 2
+
++-------------------+-------+-------+-------+-------+--------+--------+--------+--------+---------+----------+
+| Algorithm         | TP    | FP    | FN    | TN    | Prec.  | Recall | F1     | Acc.   | Spec.   | PR-AUC   |
++-------------------+-------+-------+-------+-------+--------+--------+--------+--------+---------+----------+
+| robust_zscore     |     0 |     0 |   146 |  7121 | 0.0000 | 0.0000 | 0.0000 | 0.9799 | 1.0000  | 0.4209   |
+| isolation_forest  |   111 |   251 |    35 |  6870 | 0.3066 | 0.7603 | 0.4370 | 0.9606 | 0.9648  | 0.6210   |
+| lstm_autoencoder  |    68 |   458 |    78 |  6663 | 0.1293 | 0.4658 | 0.2024 | 0.9262 | 0.9357  | 0.1541   |
+| usad              |    79 |   292 |    67 |  6829 | 0.2129 | 0.5411 | 0.3056 | 0.9506 | 0.9590  | 0.3078   |
+| ensemble          |   118 |   305 |    28 |  6816 | 0.2790 | 0.8082 | 0.4148 | 0.9542 | 0.9572  | 0.4625   |
++-------------------+-------+-------+-------+-------+--------+--------+--------+--------+---------+----------+
+
+Confusion matrices (rows = actual, cols = predicted):
+  robust_zscore        isolation_forest        lstm_autoencoder
+    [    0   146 ]        [  111    35 ]          [   68    78 ]
+    [    0  7121 ]        [  251  6870 ]          [  458  6663 ]
+  USAD                  ensemble
+    [   79    67 ]        [  118    28 ]
+    [  292  6829 ]        [  305  6816 ]
+
+Processing time: robust_z 0.00 s; IF 0.14 s; LSTM-AE 19.18 s; USAD 20.93 s;
+                 ensemble 41.07 s.
+Best F1: isolation_forest (0.4370). Best recall: ensemble (0.8082).
+Best PR-AUC: isolation_forest (0.6210).
+Note: robust z-score scores 0 precision/recall here because the sustained level
+shift exceeds MAD sensitivity — a documented limitation.
+
+--------------------------------------------------------------------------------
+17.2 DATASET B: cpu_utilization_asg_misconfiguration
+--------------------------------------------------------------------------------
+Rows = 18,050 | Anomaly rows = 362 | Labeled events = 2
+
++-------------------+-------+-------+-------+-------+--------+--------+--------+--------+---------+----------+
+| Algorithm         | TP    | FP    | FN    | TN    | Prec.  | Recall | F1     | Acc.   | Spec.   | PR-AUC   |
++-------------------+-------+-------+-------+-------+--------+--------+--------+--------+---------+----------+
+| robust_zscore     |   281 |  4160 |    81 | 13528 | 0.0633 | 0.7762 | 0.1170 | 0.7650 | 0.7648  | 0.0586   |
+| isolation_forest  |   131 |   762 |   231 | 16926 | 0.1467 | 0.3619 | 0.2088 | 0.9450 | 0.9569  | 0.2055   |
+| lstm_autoencoder  |    59 |   183 |   303 | 17505 | 0.2438 | 0.1630 | 0.1954 | 0.9731 | 0.9897  | 0.2705   |
+| usad              |   213 |   799 |   149 | 16889 | 0.2105 | 0.5884 | 0.3100 | 0.9475 | 0.9548  | 0.3390   |
+| ensemble          |   286 |  1471 |    76 | 16217 | 0.1628 | 0.7901 | 0.2699 | 0.9143 | 0.9168  | 0.2926   |
++-------------------+-------+-------+-------+-------+--------+--------+--------+--------+---------+----------+
+
+Confusion matrices (rows = actual, cols = predicted):
+  robust_zscore        isolation_forest        lstm_autoencoder
+    [  281    81 ]        [  131   231 ]          [   59   303 ]
+    [ 4160 13528 ]        [  762 16926 ]          [  183 17505 ]
+  USAD                  ensemble
+    [  213   149 ]        [  286    76 ]
+    [  799 16889 ]        [ 1471 16217 ]
+
+Processing time: robust_z 0.01 s; IF 0.20 s; LSTM-AE 17.57 s; USAD 27.01 s;
+                 ensemble 58.57 s.
+Best F1: usad (0.3100). Best recall: ensemble (0.7901). Best PR-AUC: usad (0.3390).
+Note: robust z-score has many false positives on noisy CPU signal (expected).
+
+--------------------------------------------------------------------------------
+17.3 END-TO-END LABELED SYNTHETIC RUN (HTTP-verified)
+--------------------------------------------------------------------------------
+Dataset: e2e_labeled.csv (1,500 rows), ensemble algorithm.
+  All four detectors available (Random Forest correctly unavailable — single
+  class training split).
+  Labeled precision = 0.833
+  Labeled recall    = 1.000
+  Labeled F1        = 0.909
+  Severity mix      : CRITICAL 10, SENSOR FAULT CANDIDATE 6, WARNING 2
+  Anomaly timestamps equal dataset timestamps.
+  Completion time   : ~15 s.
+
+--------------------------------------------------------------------------------
+17.4 INTERPRETATION (measured, not universal claims)
+--------------------------------------------------------------------------------
+  - The ensemble buys recall on both series at a precision cost.
+  - Auto-selection correctly prefers Isolation Forest for these multivariate-
+    numeric, weak-seasonality profiles.
+  - Unlabeled uploads never report accuracy — the run records the dataset
+    profile, compatibility-scored selection with reasons, and detection stats.
+  - Deep models (LSTM-AE, USAD) trade speed for temporal sensitivity; the
+    ensemble combines them with the fast statistical/tree models.
+
+
+================================================================================
+18. RANDOM FOREST MODULE EVALUATION
+================================================================================
+Source: random_forest_complete/reports/evaluation_metrics.json
+
+  accuracy              = 0.0
+  precision             = 0.0
+  recall                = 0.0
+  f1_score              = 0.0
+  roc_auc               = 0.0
+  pr_auc                = 0.0
+  specificity           = 0.0
+  false_positive_rate   = 1.0
+
+Explanation: the saved Random Forest artifact was produced from a run in which
+the evaluation split contained a single class (no positive anomalies, or no
+negatives), so label-based metrics are degenerate/zero. The module's
+production integration correctly reports Random Forest as UNAVAILABLE when the
+chronological training split is single-class, rather than reporting misleading
+numbers. Confusion-matrix image: random_forest_complete/reports/confusion_matrix.png
+Top predictive features are listed in section 7.5 (rolling Temperature and
+Vibration statistics dominate).
+
+
+================================================================================
+19. LSTM FORECASTING MODULE EVALUATION
+================================================================================
+Source: lstm_forecasting/artifacts/training_metadata.json and
+        ml/artifacts/lstm_forecasting/forecast_metadata.json
+
+Primary artifact:
+  best_val_loss = 0.454592227935791
+  Epoch history (train_loss / val_loss):
+    epoch 1 : 0.9989 / 1.1857
+    epoch 2 : 0.9102 / 0.9539
+    epoch 3 : 0.7311 / 0.7379
+    epoch 4 : 0.5755 / 0.5567
+    epoch 5 : 0.5234 / 0.5217
+    epoch 6 : 0.4540 / 0.4913
+    epoch 7 : 0.4255 / 0.4679
+    epoch 8 : 0.3967 / 0.4688
+    epoch 9 : 0.3816 / 0.4627
+    epoch 10: 0.3768 / 0.4653
+    epoch 11: 0.3809 / 0.4546  <- best val
+    epoch 12: 0.3727 / 0.4702
+
+Alternate artifact (FIT101/LIT101/PIT101 sensors):
+  best_val_loss      = 0.3849048614501953
+  test_MAE           = 1.9861987829208374
+  test_RMSE          = 3.872582197189331
+  residual_threshold = 0.840329110622406
+
+Per-sensor residual thresholds are listed in section 7.6.
+
+
+================================================================================
+20. KNOWN LIMITATIONS
+================================================================================
+  - Robust z-score misses slow sustained level shifts on strongly seasonal
+    univariate series (shown on NAB ambient temperature); the ensemble covers
+    it at a precision cost.
+  - Deep-model cold training remains minutes-scale on very large CSVs
+    (capped at 4,000 training windows); warm reuse is sub-second.
+  - Ensemble thresholds calibrate on the earliest 60% reference period and
+    assume that period is predominantly normal. Labeled calibration or
+    point-adjust interval metrics (Merlion/Orion style) are future work.
+  - Random Forest participates only when the chronological training split
+    contains both classes; otherwise it reports unavailable with a reason.
+  - Detection delay is 0-or-None because detectors fire within the first scored
+    window of each labeled event on these datasets.
+  - The system supports anomaly explanation but does not diagnose physical
+    equipment failure; that requires validated domain evidence.
+  - SQLite is used for development; PostgreSQL is recommended for production.
+
+
+================================================================================
+21. VERSION HISTORY (GIT)
+================================================================================
+  fe478f4  semi_final_commit
+  ac5184e  Update anomaly detector application
+  af59be2  Initial commit: add complete anomaly detector project
+
+Upgrade session (2026-12-18) — summary of changes:
+  - Backend/services: ml_service.py, analysis_service.py.
+  - ML engine: data_loader.py, ensemble.py, anomaly_assessment.py, evaluate.py,
+    random_forest_adapter.py, chart_intelligence.py (new).
+  - New tests: test_data_quality.py, test_chart_engine.py.
+  - New benchmarks: run_benchmarks.py, eval_labeled.py, data/ (NAB datasets).
+  - New docs: ARCHITECTURE.md, UPGRADE_PLAN.md, UPGRADE_REPORT.md.
+  - Project skill + steering under .kiro/.
+  - Bug fixes: duplicate-timestamp keep-last, invalid-row dropping,
+    constant-column exclusion, USAD scaler persistence, ensemble threshold
+    calibration, ensemble artifact reuse/staleness fallbacks, training-window
+    cap, vectorized assessment, RF single-class handling, dataset-true event
+    timestamps, score/threshold-based severity.
+
+Reference repositories consulted (not installed into the venv):
+  Merlion (archived, pins numpy<2 — reference only), darts, Orion
+  (requires Python<3.12 — reference only), Anomaly-Detection-in-Time-Series-Data,
+  pyod, tsai.
+
+
+================================================================================
+END OF DOCUMENT
+================================================================================

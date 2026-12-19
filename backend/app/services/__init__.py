@@ -12,7 +12,6 @@ from app.services.model_service import model_service
 __all__ = [
     "analysis_service",
     "anomaly_service",
-    "background_jobs",
     "chart_service",
     "dashboard_service",
     "dataset_service",

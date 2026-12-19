@@ -18,7 +18,6 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 
 from app.api.routes import analysis, anomaly, charts, dashboard, datasets, health, models
 from app.api.routes import reports

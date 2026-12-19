@@ -8,7 +8,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.database import ModelVersion
-from app.schemas.model import ModelVersionOut
 
 
 class ModelService:

@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.database import AnalysisRun, AnomalyEvent, Dataset, ModelVersion
+from app.models.database import AnalysisRun, AnomalyEvent, Dataset
 
 
 class DashboardService:

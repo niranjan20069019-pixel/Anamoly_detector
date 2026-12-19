@@ -12,7 +12,7 @@ import csv
 import io
 import json
 
-from fastapi import APIRouter, HTTPException, Path, Query
+from fastapi import APIRouter, HTTPException, Path
 from fastapi.responses import Response, StreamingResponse
 
 from app.api.deps import DbSession

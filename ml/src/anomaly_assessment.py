@@ -18,7 +18,7 @@ failure; that requires validated domain evidence.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 
 import numpy as np
@@ -35,7 +35,6 @@ class AssessmentConfig:
 
     # Model agreement thresholds
     warning_agreement: int = 1
-    critical_agreement: int = 2
 
     # Sensor fault detection
     fault_constant_window: int = 10      # consecutive rows to check constancy

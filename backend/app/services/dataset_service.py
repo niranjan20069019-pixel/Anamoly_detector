@@ -9,7 +9,6 @@ from __future__ import annotations
 import os
 import re
 import uuid
-from pathlib import Path
 from typing import Optional
 
 import pandas as pd
@@ -19,12 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.database import Dataset
 from app.schemas.dataset import (
     DatasetColumnInfo,
-    DatasetCreate,
     DatasetInspection,
     DatasetListItem,
     DatasetOut,
     DatasetPreview,
-    UploadValidationError,
 )
 from ml.src.data_loader import load_csv
 

@@ -6,7 +6,7 @@ Endpoint:
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Query
 
 from app.api.deps import DbSession
 from app.schemas.anomaly import AnomalyListResponse

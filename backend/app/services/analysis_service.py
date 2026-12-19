@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import logging
 import time
-from dataclasses import asdict
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -52,8 +51,6 @@ STAGES = [
 class AnalysisService:
     def __init__(self) -> None:
         self.ml = MLService()
-        # Track run_ids currently being processed to prevent duplicate jobs
-        self._active_runs: set[int] = set()
 
     # ------------------------------------------------------------------ start
 
