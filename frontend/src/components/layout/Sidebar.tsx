@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, Upload, Activity, ShieldAlert,
-  Bot, X, TrendingUp, Home,
+  Bot, X, TrendingUp, Home, Radio,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -13,6 +13,7 @@ const navItems = [
   { path: '/analysis',  label: 'Analysis',  icon: Activity },
   { path: '/anomalies', label: 'Anomalies', icon: ShieldAlert },
   { path: '/models',    label: 'Models',    icon: Bot },
+  { path: '/live',      label: 'Live Monitor', icon: Radio },
 ]
 
 interface SidebarProps {

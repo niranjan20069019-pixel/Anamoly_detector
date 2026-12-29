@@ -18,6 +18,7 @@ import type {
   DashboardStats,
   ErrorResponse,
 } from '@/types'
+import type { Telemetry } from '@/features/live/types'
 
 // Use relative path so requests flow through Vite's proxy in dev,
 // and the same origin in production. Never hardcode localhost:8000.
@@ -49,6 +50,12 @@ class ApiClient {
   // --- Health ---
   async healthCheck() {
     const { data } = await this.client.get<{ status: string; service: string }>('/health')
+    return data
+  }
+
+  // --- Live telemetry ---
+  async getTelemetry(signal?: AbortSignal): Promise<Telemetry> {
+    const { data } = await this.client.get<Telemetry>('/telemetry', { signal, timeout: 4000 })
     return data
   }
 

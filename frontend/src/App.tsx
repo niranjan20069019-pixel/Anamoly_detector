@@ -7,6 +7,7 @@ import { AnalysisPage } from '@/pages/AnalysisPage'
 import { AnomaliesPage } from '@/pages/AnomaliesPage'
 import { ModelsPage } from '@/pages/ModelsPage'
 import { ChartPage } from '@/pages/ChartPage'
+import { LiveMonitorPage } from '@/pages/LiveMonitorPage'
 
 export default function App() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="/anomalies" element={<AnomaliesPage />} />
           <Route path="/models" element={<ModelsPage />} />
           <Route path="/chart" element={<ChartPage />} />
+          <Route path="/live" element={<LiveMonitorPage />} />
         </Routes>
       </AppLayout>
     </BrowserRouter>

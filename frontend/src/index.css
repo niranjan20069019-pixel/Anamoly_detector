@@ -75,3 +75,16 @@
     font-feature-settings: "rlig" 1, "calt" 0.1;
   }
 }
+
+/* Live Monitor palette: overrides the dark tokens on that page only */
+.dark.live-theme {
+  --background: 222 47% 7%;
+  --card: 221 39% 11%;
+  --popover: 221 39% 11%;
+  --border: 217 30% 19%;
+  --secondary: 218 32% 16%;
+  --muted: 218 32% 16%;
+  --accent: 218 32% 18%;
+  --primary: 213 94% 60%;
+  color-scheme: dark;
+}

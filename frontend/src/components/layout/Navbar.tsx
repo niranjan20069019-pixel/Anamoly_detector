@@ -1,10 +1,13 @@
 import { Link, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, Upload, Activity, ShieldAlert,
-  Bot, Menu, Bell, TrendingUp, Home,
+  Bot, Menu, Bell, TrendingUp, Home, Radio,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useEffect, useState } from 'react'
+import { api } from '@/services/api'
+import { useLive } from '@/features/live/store'
 
 const navItems = [
   { path: '/',          label: 'Home',     icon: Home },
@@ -14,6 +17,7 @@ const navItems = [
   { path: '/analysis',  label: 'Analysis', icon: Activity },
   { path: '/anomalies', label: 'Anomalies', icon: ShieldAlert },
   { path: '/models',    label: 'Models',   icon: Bot },
+  { path: '/live',      label: 'Live Monitor', icon: Radio },
 ]
 
 interface NavbarProps {
@@ -22,6 +26,15 @@ interface NavbarProps {
 
 export function Navbar({ onMenuClick }: NavbarProps) {
   const location = useLocation()
+  const activeAlerts = useLive().alerts.filter((a) => a.endedAt === null).length
+  const [online, setOnline] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    const check = () => api.healthCheck().then(() => setOnline(true), () => setOnline(false))
+    check()
+    const id = window.setInterval(check, 10000)
+    return () => window.clearInterval(id)
+  }, [])
 
   return (
     <header className="fixed top-0 left-0 right-0 h-14 bg-background/90 backdrop-blur-md border-b border-border z-40">
@@ -55,6 +68,8 @@ export function Navbar({ onMenuClick }: NavbarProps) {
               <Link
                 key={item.path}
                 to={item.path}
+                title={item.label}
+                aria-label={item.label}
                 className={cn(
                   'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all',
                   isActive
@@ -63,7 +78,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
                 )}
               >
                 <Icon className="w-3.5 h-3.5" />
-                {item.label}
+                <span className="hidden xl:inline whitespace-nowrap">{item.label}</span>
               </Link>
             )
           })}
@@ -71,11 +86,27 @@ export function Navbar({ onMenuClick }: NavbarProps) {
 
         {/* Right: status */}
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" className="hidden md:flex h-8 w-8">
-            <Bell className="w-4 h-4" />
+          <Button asChild variant="ghost" size="icon" className="relative h-8 w-8">
+            <Link to="/live" aria-label={`${activeAlerts} active live alerts`}>
+              <Bell className="w-4 h-4" />
+              {activeAlerts > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-red-600 text-white text-[10px] leading-4 text-center">
+                  {activeAlerts}
+                </span>
+              )}
+            </Link>
           </Button>
-          <span className="text-[10px] font-medium text-emerald-600 tracking-wider uppercase px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
-            Online
+          <span
+            className={cn(
+              'text-[10px] font-medium tracking-wider uppercase px-2 py-0.5 rounded-full border whitespace-nowrap',
+              online === false
+                ? 'text-red-600 border-red-500/40 bg-red-500/10'
+                : online
+                  ? 'text-emerald-600 border-emerald-500/40 bg-emerald-500/10'
+                  : 'text-muted-foreground border-border',
+            )}
+          >
+            {online === null ? 'Checking' : online ? 'API online' : 'API offline'}
           </span>
         </div>
       </div>
