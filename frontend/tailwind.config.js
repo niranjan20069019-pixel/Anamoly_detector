@@ -16,6 +16,12 @@ export default {
     extend: {
       colors: {
         border: "hsl(var(--border))",
+        sidebar: "hsl(var(--sidebar))",
+        panel: "hsl(var(--panel))",
+        electric: {
+          DEFAULT: "hsl(var(--primary))",
+          foreground: "hsl(var(--primary-foreground))",
+        },
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",

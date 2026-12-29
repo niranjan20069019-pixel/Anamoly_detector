@@ -43,7 +43,7 @@ export function EventDrawer({ alert, history, onClose }: { alert: Alert; history
             <AreaChart data={withGaps(trend)} margin={{ left: -20, right: 8, top: 8 }}>
               <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={clock} fontSize={10} stroke="#64748b" />
               <YAxis domain={[0, 100]} fontSize={10} stroke="#64748b" />
-              <Tooltip labelFormatter={(t) => clock(Number(t))} contentStyle={{ background: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', fontSize: 12 }} />
+              <Tooltip labelFormatter={(t) => clock(Number(t))} contentStyle={{ background: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', borderRadius: 6, fontSize: 12 }} />
               <ReferenceLine y={alert.limit} stroke="#f59e0b" strokeDasharray="4 4" />
               <Area dataKey={alert.key} name={rule.label} stroke={METRICS[rule.metric].series[0].color} fill={METRICS[rule.metric].series[0].color} fillOpacity={0.15} isAnimationActive={false} />
             </AreaChart>

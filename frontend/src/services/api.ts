@@ -55,7 +55,7 @@ class ApiClient {
 
   // --- Live telemetry ---
   async getTelemetry(signal?: AbortSignal): Promise<Telemetry> {
-    const { data } = await this.client.get<Telemetry>('/telemetry', { signal, timeout: 4000 })
+    const { data } = await this.client.get<Telemetry>('/telemetry', { signal, timeout: 8000 })
     return data
   }
 

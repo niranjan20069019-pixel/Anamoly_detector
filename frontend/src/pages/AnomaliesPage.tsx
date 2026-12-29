@@ -70,8 +70,8 @@ export function AnomaliesPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Anomalies</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-xl md:text-2xl font-bold tracking-tight">Anomalies</h1>
+          <p className="text-xs text-muted-foreground">
             View and filter detected anomaly events from analysis runs.
           </p>
         </div>
@@ -100,7 +100,7 @@ export function AnomaliesPage() {
                 placeholder="Run ID"
                 value={runId}
                 onChange={(e) => setRunId(e.target.value)}
-                className="h-10 px-3 rounded-md border border-input bg-background text-sm outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                className="h-10 px-3 rounded-sm border border-input bg-background text-sm outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
               />
             </div>
             <div className="flex flex-col gap-2">
@@ -110,7 +110,7 @@ export function AnomaliesPage() {
               <select
                 value={severityFilter}
                 onChange={(e) => setSeverityFilter(e.target.value as any)}
-                className="h-10 px-3 rounded-md border border-input bg-background text-sm outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                className="h-10 px-3 rounded-sm border border-input bg-background text-sm outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
               >
                 <option value="all">All</option>
                 <option value="high">High</option>
@@ -125,7 +125,7 @@ export function AnomaliesPage() {
                   else toast({ description: 'Enter a Run ID', variant: 'destructive' })
                 }}
                 disabled={loading}
-                className="w-full md:w-auto bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-50 px-6 py-3"
+                className="w-full md:w-auto bg-electric text-white rounded-sm font-semibold hover:bg-electric/90 disabled:opacity-50 px-6 py-3"
               >
                 {loading ? (
                   <div className="w-4 h-4 border-2 border-white/50 border-t-transparent rounded-full animate-spin" />
@@ -144,12 +144,12 @@ export function AnomaliesPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <CardTitle className="text-sm">Anomaly Events ({total} total)</CardTitle>
+            <CardTitle className="text-xs">Anomaly Events ({total} total)</CardTitle>
             <div className="flex items-center gap-1">
-              <Button variant="outline" size="sm" onClick={toggleSeverity('all')} className={severityFilter === 'all' ? 'bg-blue-600 text-white' : ''}>All</Button>
-              <Button variant="outline" size="sm" onClick={toggleSeverity('high')} className={severityFilter === 'high' ? 'bg-rose-600 text-white' : ''}>High</Button>
-              <Button variant="outline" size="sm" onClick={toggleSeverity('medium')} className={severityFilter === 'medium' ? 'bg-amber-600 text-white' : ''}>Medium</Button>
-              <Button variant="outline" size="sm" onClick={toggleSeverity('low')} className={severityFilter === 'low' ? 'bg-emerald-600 text-white' : ''}>Low</Button>
+              <Button variant="outline" size="sm" onClick={toggleSeverity('all')} className={severityFilter === 'all' ? 'bg-electric text-primary-foreground' : ''}>All</Button>
+              <Button variant="outline" size="sm" onClick={toggleSeverity('high')} className={severityFilter === 'high' ? 'bg-red-500 text-white' : ''}>High</Button>
+              <Button variant="outline" size="sm" onClick={toggleSeverity('medium')} className={severityFilter === 'medium' ? 'bg-amber-500 text-white' : ''}>Medium</Button>
+              <Button variant="outline" size="sm" onClick={toggleSeverity('low')} className={severityFilter === 'low' ? 'bg-emerald-500 text-white' : ''}>Low</Button>
             </div>
           </CardHeader>
           <CardContent className="p-0 pt-3">
@@ -189,7 +189,7 @@ export function AnomaliesPage() {
                     </tr>
                   ) : (
                     filtered.map((a) => (
-                      <tr key={a.id} className="border-b border-border/50 hover:bg-accent transition-colors">
+                      <tr key={a.id} className="border-b border-border/50 hover:bg-secondary transition-colors">
                         <td className="py-3 text-sm text-foreground font-mono">
                           {new Date(a.timestamp).toLocaleString()}
                         </td>
@@ -215,14 +215,14 @@ export function AnomaliesPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Summary</CardTitle>
+            <CardTitle className="text-xs">Summary</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
-              <StatBox label="Total" value={total} color="bg-blue-50 text-blue-600 border-blue-100" />
-              <StatBox label="High" value={anomalies.filter((a) => a.severity === 'high').length} color="bg-rose-50 text-rose-600 border-rose-100" />
-              <StatBox label="Medium" value={anomalies.filter((a) => a.severity === 'medium').length} color="bg-amber-50 text-amber-600 border-amber-100" />
-              <StatBox label="Low" value={anomalies.filter((a) => a.severity === 'low').length} color="bg-emerald-50 text-emerald-600 border-emerald-100" />
+              <StatBox label="Total" value={total} color="bg-electric/10 text-electric border-electric/30" />
+              <StatBox label="High" value={anomalies.filter((a) => a.severity === 'high').length} color="bg-red-500/10 text-red-500 border-red-500/30" />
+              <StatBox label="Medium" value={anomalies.filter((a) => a.severity === 'medium').length} color="bg-amber-500/10 text-amber-500 border-amber-500/30" />
+              <StatBox label="Low" value={anomalies.filter((a) => a.severity === 'low').length} color="bg-emerald-500/10 text-emerald-500 border-emerald-500/30" />
             </div>
             <div className="pt-3 border-t border-border">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Run ID</p>
@@ -265,7 +265,7 @@ function SortIcon({ dir }: { dir: 'asc' | 'desc' }) {
 
 function StatBox({ label, value, color }: { label: string; value: number | string; color: string }) {
   return (
-    <div className={`rounded-lg border border-border p-3 ${color}`}>
+    <div className={`rounded-sm border border-border p-3 ${color}`}>
       <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">{label}</p>
       <p className="text-sm font-bold text-foreground">{value}</p>
     </div>

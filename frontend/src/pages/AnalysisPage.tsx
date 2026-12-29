@@ -15,13 +15,12 @@ import type { AnalysisRunDetail, DatasetListItem, ModelResult, ModelSelectionRes
 import { SUPPORTED_ALGORITHMS } from '@/types'
 
 const STATUS_COLORS: Record<string, string> = {
-  pending: 'bg-amber-50 text-amber-700 border-amber-100',
-  running: 'bg-blue-50 text-blue-700 border-blue-100',
-  completed: 'bg-emerald-50 text-emerald-700 border-emerald-100',
-  failed: 'bg-rose-50 text-rose-700 border-rose-100',
+  pending: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+  running: 'bg-electric/10 text-electric border-electric/30',
+  completed: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+  failed: 'bg-red-500/10 text-red-400 border-red-500/30',
 }
 
-// Ordered list of stages and their human-readable labels
 const STAGE_LABELS: Record<string, string> = {
   queued: 'Queued',
   validating: 'Validating dataset',
@@ -49,20 +48,20 @@ function StageProgress({ stage, status }: { stage: string | null; status: string
       </p>
       <div className="flex flex-col gap-1.5">
         {STAGE_ORDER.filter(s => s !== 'queued').map((s, idx) => {
-          const realIdx = idx + 1 // skip 'queued' at index 0
+          const realIdx = idx + 1
           const done = currentIdx > realIdx || (s === 'complete' && status === 'completed')
           const active = currentIdx === realIdx && status === 'running'
           const failed = isFailed && currentIdx === realIdx
           return (
-            <div key={s} className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-all
-              ${done ? 'bg-emerald-50 text-emerald-700' : ''}
-              ${active ? 'bg-blue-50 text-blue-700 font-medium' : ''}
-              ${failed ? 'bg-rose-50 text-rose-700' : ''}
+            <div key={s} className={`flex items-center gap-2.5 px-3 py-2 rounded-sm text-xs transition-colors
+              ${done ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : ''}
+              ${active ? 'bg-electric/10 text-electric border-electric/30 font-medium' : ''}
+              ${failed ? 'bg-red-500/10 text-red-400 border-red-500/30' : ''}
               ${!done && !active && !failed ? 'text-muted-foreground' : ''}
             `}>
-              {done && <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-500" />}
-              {active && <div className="w-3.5 h-3.5 shrink-0 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />}
-              {failed && <XCircle className="w-3.5 h-3.5 shrink-0 text-rose-500" />}
+              {done && <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />}
+              {active && <div className="w-3.5 h-3.5 shrink-0 border-2 border-electric border-t-transparent rounded-full animate-spin" />}
+              {failed && <XCircle className="w-3.5 h-3.5 shrink-0 text-red-400" />}
               {!done && !active && !failed && <div className="w-3.5 h-3.5 shrink-0 rounded-full border border-muted-foreground/30" />}
               <span>{STAGE_LABELS[s] || s}</span>
             </div>
@@ -82,42 +81,42 @@ function ModelSelectionCard({ selection, profile }: {
 
   const selectedAlgo = selection.selected_algorithm || selection.primary_model
   const costColor = selection.estimated_cost === 'low'
-    ? 'text-emerald-600' : selection.estimated_cost === 'high'
-    ? 'text-rose-600' : 'text-amber-600'
+    ? 'text-emerald-400' : selection.estimated_cost === 'high'
+    ? 'text-red-400' : 'text-amber-400'
 
   return (
-    <Card className="border-indigo-200 bg-indigo-50/30">
+    <Card className="border-electric/30 bg-electric/5">
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-sm text-indigo-800">
-          <Brain className="w-4 h-4 text-indigo-600" />
+        <CardTitle className="flex items-center gap-2 text-sm text-foreground">
+          <Brain className="w-4 h-4 text-electric" />
           Intelligent Model Selection
           {selection.fallback_used && (
-            <Badge variant="secondary" className="text-xs ml-2 bg-amber-100 text-amber-700">Fallback used</Badge>
+            <Badge variant="secondary" className="text-xs ml-2 bg-secondary text-muted-foreground border-border">Fallback used</Badge>
           )}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="bg-white rounded-lg p-3 border border-indigo-100">
+          <div className="bg-card rounded-sm p-3 border border-border">
             <p className="text-xs text-muted-foreground">Selected Model</p>
-            <p className="text-sm font-bold text-indigo-700 capitalize mt-0.5">
+            <p className="text-sm font-bold text-electric mt-0.5 capitalize">
               {selectedAlgo.replace(/_/g, ' ')}
             </p>
           </div>
-          <div className="bg-white rounded-lg p-3 border border-indigo-100">
+          <div className="bg-card rounded-sm p-3 border border-border">
             <p className="text-xs text-muted-foreground">Compatibility Score</p>
             <p className="text-sm font-bold text-foreground mt-0.5">
               {selection.compatibility_score?.toFixed(0)}<span className="text-xs text-muted-foreground">/100</span>
             </p>
           </div>
-          <div className="bg-white rounded-lg p-3 border border-indigo-100">
+          <div className="bg-card rounded-sm p-3 border border-border">
             <p className="text-xs text-muted-foreground">Computational Cost</p>
             <p className={`text-sm font-bold mt-0.5 capitalize ${costColor}`}>
               {selection.estimated_cost}
             </p>
           </div>
           {profile && (
-            <div className="bg-white rounded-lg p-3 border border-indigo-100">
+            <div className="bg-card rounded-sm p-3 border border-border">
               <p className="text-xs text-muted-foreground">Dataset Type</p>
               <p className="text-sm font-bold text-foreground mt-0.5">
                 {profile.is_univariate ? 'Univariate' : 'Multivariate'}
@@ -126,16 +125,14 @@ function ModelSelectionCard({ selection, profile }: {
           )}
         </div>
 
-        {/* Selection reason */}
-        <div className="bg-white rounded-lg p-3 border border-indigo-100">
+        <div className="bg-card rounded-sm p-3 border border-border">
           <p className="text-xs text-muted-foreground mb-1">Selection Reason</p>
           <p className="text-sm text-foreground">{selection.selection_reason}</p>
           {selection.note && (
-            <p className="text-xs text-indigo-600 mt-1">{selection.note}</p>
+            <p className="text-xs text-electric mt-1">{selection.note}</p>
           )}
         </div>
 
-        {/* Profile summary */}
         {profile && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
             {[
@@ -148,7 +145,7 @@ function ModelSelectionCard({ selection, profile }: {
               { label: 'Sampling', value: profile.sampling_irregular ? 'Irregular' : 'Regular' },
               { label: 'Extreme Outliers', value: profile.has_extreme_outliers ? 'Yes' : 'No' },
             ].map(({ label, value }) => (
-              <div key={label} className="bg-white rounded p-2 border border-indigo-100">
+              <div key={label} className="bg-card rounded-sm p-2 border border-border">
                 <p className="text-muted-foreground">{label}</p>
                 <p className="font-semibold text-foreground">{value}</p>
               </div>
@@ -156,13 +153,12 @@ function ModelSelectionCard({ selection, profile }: {
           </div>
         )}
 
-        {/* Alternative models */}
         {selection.alternative_models && selection.alternative_models.length > 0 && (
           <div>
             <p className="text-xs text-muted-foreground mb-1.5">Alternative Models</p>
             <div className="flex flex-wrap gap-1.5">
               {selection.alternative_models.map((m) => (
-                <Badge key={m} variant="secondary" className="text-xs">
+                <Badge key={m} variant="secondary" className="text-xs bg-secondary text-muted-foreground border-border">
                   {m.replace(/_/g, ' ')}
                 </Badge>
               ))}
@@ -170,12 +166,11 @@ function ModelSelectionCard({ selection, profile }: {
           </div>
         )}
 
-        {/* Expandable per-model scores */}
         {selection.all_scores && selection.all_scores.length > 0 && (
           <div>
             <button
               onClick={() => setExpanded(!expanded)}
-              className="flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800"
+              className="flex items-center gap-1 text-xs text-electric hover:text-electric/90"
             >
               {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
               {expanded ? 'Hide' : 'Show'} detailed model scores
@@ -183,20 +178,20 @@ function ModelSelectionCard({ selection, profile }: {
             {expanded && (
               <div className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-2">
                 {selection.all_scores.map((s) => (
-                  <div key={s.model} className={`p-2 rounded border text-xs ${
-                    s.compatible ? 'bg-white border-border' : 'bg-muted/30 border-muted'
+                  <div key={s.model} className={`p-2 rounded-sm border text-xs ${
+                    s.compatible ? 'bg-card border-border' : 'bg-secondary border-border'
                   }`}>
                     <div className="flex items-center justify-between mb-1">
                       <span className="font-medium capitalize">{s.model.replace(/_/g, ' ')}</span>
-                      <span className={`font-mono font-bold ${s.compatible ? 'text-indigo-600' : 'text-muted-foreground'}`}>
+                      <span className={`font-mono font-bold ${s.compatible ? 'text-electric' : 'text-muted-foreground'}`}>
                         {s.score.toFixed(0)}/100
                       </span>
                     </div>
                     {s.reasons.length > 0 && (
-                      <p className="text-emerald-700 text-[10px]">✓ {s.reasons[0]}</p>
+                      <p className="text-emerald-400 text-[10px]">✓ {s.reasons[0]}</p>
                     )}
                     {s.disqualifiers.length > 0 && (
-                      <p className="text-rose-600 text-[10px]">✗ {s.disqualifiers[0]}</p>
+                      <p className="text-red-400 text-[10px]">✗ {s.disqualifiers[0]}</p>
                     )}
                   </div>
                 ))}
@@ -220,30 +215,29 @@ function ResultsSummaryCard({ run }: { run: AnalysisRunDetail }) {
   const timing = metrics.timing || {}
 
   return (
-    <Card className="border-emerald-200 bg-emerald-50/20">
+    <Card className="border-emerald-500/30 bg-emerald-500/5">
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-sm text-emerald-800">
-          <BarChart3 className="w-4 h-4 text-emerald-600" />
+        <CardTitle className="flex items-center gap-2 text-sm text-foreground">
+          <BarChart3 className="w-4 h-4 text-emerald-400" />
           Analysis Results
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {[
-            { label: 'Total Records', value: run.total_rows.toLocaleString(), color: 'text-blue-600' },
-            { label: 'Anomalies', value: run.anomaly_count.toLocaleString(), color: 'text-rose-600' },
-            { label: 'Normal', value: normalCount.toLocaleString(), color: 'text-emerald-600' },
-            { label: 'Anomaly %', value: `${anomalyPct}%`, color: 'text-amber-600' },
-            { label: 'Duration', value: run.duration_seconds ? `${run.duration_seconds.toFixed(1)}s` : '—', color: 'text-indigo-600' },
+            { label: 'Total Records', value: run.total_rows.toLocaleString(), color: 'text-electric' },
+            { label: 'Anomalies', value: run.anomaly_count.toLocaleString(), color: 'text-red-400' },
+            { label: 'Normal', value: normalCount.toLocaleString(), color: 'text-emerald-400' },
+            { label: 'Anomaly %', value: `${anomalyPct}%`, color: 'text-amber-400' },
+            { label: 'Duration', value: run.duration_seconds ? `${run.duration_seconds.toFixed(1)}s` : '—', color: 'text-electric' },
           ].map(({ label, value, color }) => (
-            <div key={label} className="bg-white rounded-lg p-3 border border-emerald-100">
+            <div key={label} className="bg-card rounded-sm p-3 border border-border">
               <p className="text-xs text-muted-foreground">{label}</p>
               <p className={`text-lg font-bold mt-0.5 ${color}`}>{value}</p>
             </div>
           ))}
         </div>
 
-        {/* Timing breakdown */}
         {Object.keys(timing).length > 1 && (
           <div>
             <p className="text-xs text-muted-foreground mb-2">Stage Timing</p>
@@ -256,16 +250,15 @@ function ResultsSummaryCard({ run }: { run: AnalysisRunDetail }) {
                 { key: 'result_generation_seconds', label: 'Results' },
                 { key: 'total_seconds', label: 'Total' },
               ].filter(({ key }) => timing[key] != null).map(({ key, label }) => (
-                <div key={key} className="bg-white rounded p-2 border border-emerald-100">
+                <div key={key} className="bg-card rounded-sm p-2 border border-border">
                   <p className="text-muted-foreground">{label}</p>
-                  <p className="font-semibold font-mono">{timing[key].toFixed(3)}s</p>
+                  <p className="font-semibold font-mono text-foreground">{timing[key].toFixed(3)}s</p>
                 </div>
               ))}
             </div>
           </div>
         )}
 
-        {/* Evaluation metrics if available */}
         {metrics.evaluation && (
           <div>
             <p className="text-xs text-muted-foreground mb-2">Detection Quality</p>
@@ -276,9 +269,9 @@ function ResultsSummaryCard({ run }: { run: AnalysisRunDetail }) {
                 { label: 'F1 Score', key: 'f1_score' },
                 { label: 'ROC AUC', key: 'roc_auc' },
               ].filter(({ key }) => metrics.evaluation[key] != null).map(({ label, key }) => (
-                <div key={key} className="bg-white rounded p-2 border border-emerald-100">
+                <div key={key} className="bg-card rounded-sm p-2 border border-border">
                   <p className="text-muted-foreground">{label}</p>
-                  <p className="font-semibold">{metrics.evaluation[key].toFixed(3)}</p>
+                  <p className="font-semibold text-foreground">{metrics.evaluation[key].toFixed(3)}</p>
                 </div>
               ))}
             </div>
@@ -309,7 +302,6 @@ export function AnalysisPage() {
 
   const startPolling = (id: number) => {
     stopPolling()
-    // Use lightweight status endpoint while running, full detail when done
     pollIntervalRef.current = window.setInterval(async () => {
       try {
         const updated = await api.getAnalysisRun(id)
@@ -400,7 +392,7 @@ export function AnalysisPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-full border-4 border-indigo-200 border-t-indigo-600 animate-spin" />
+          <div className="w-10 h-10 rounded-full border-4 border-electric/30 border-t-electric animate-spin" />
           <p className="text-sm text-muted-foreground">Loading…</p>
         </div>
       </div>
@@ -411,8 +403,8 @@ export function AnalysisPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Analysis Runs</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-xl md:text-2xl font-bold tracking-tight">Analysis Runs</h1>
+          <p className="text-xs text-muted-foreground">
             Upload a dataset and run intelligent anomaly detection.
           </p>
         </div>
@@ -421,11 +413,10 @@ export function AnalysisPage() {
         </Button>
       </div>
 
-      {/* New analysis card */}
       <Card>
         <CardHeader>
           <CardTitle className="text-sm flex items-center gap-2">
-            <Zap className="w-4 h-4 text-indigo-500" />
+            <Zap className="w-4 h-4 text-electric" />
             Start New Analysis
           </CardTitle>
         </CardHeader>
@@ -438,7 +429,7 @@ export function AnalysisPage() {
               <select
                 value={selectedDatasetId ?? ''}
                 onChange={(e) => setSelectedDatasetId(Number(e.target.value))}
-                className="h-10 px-3 rounded-md border border-input bg-background text-sm outline-none focus:ring-2 focus:ring-ring"
+                className="h-10 px-3 rounded-sm border border-input bg-background text-sm outline-none focus:ring-2 focus:ring-ring"
                 disabled={datasets.length === 0}
               >
                 <option value="">Select a dataset</option>
@@ -460,7 +451,7 @@ export function AnalysisPage() {
               <select
                 value={algorithm}
                 onChange={(e) => setAlgorithm(e.target.value)}
-                className="h-10 px-3 rounded-md border border-input bg-background text-sm outline-none focus:ring-2 focus:ring-ring"
+                className="h-10 px-3 rounded-sm border border-input bg-background text-sm outline-none focus:ring-2 focus:ring-ring"
               >
                 {SUPPORTED_ALGORITHMS.map((a) => (
                   <option key={a.value} value={a.value}>{a.label}</option>
@@ -475,7 +466,7 @@ export function AnalysisPage() {
               <Button
                 onClick={startNewAnalysis}
                 disabled={starting || !selectedDatasetId}
-                className="w-full bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 px-6 py-3"
+                className="w-full bg-electric text-white hover:bg-electric/90 disabled:opacity-50 px-6 py-3"
               >
                 {starting ? (
                   <>
@@ -494,32 +485,29 @@ export function AnalysisPage() {
         </CardContent>
       </Card>
 
-      {/* Current run */}
       {run && (
         <div className="space-y-4">
-          {/* Status bar */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <MetricCard title="Run ID" value={`#${run.id}`} icon={<Activity className="w-4 h-4" />} color="bg-blue-50 text-blue-600 border-blue-100" />
-            <MetricCard title="Status" value={run.status} icon={<Clock className="w-4 h-4" />} color={STATUS_COLORS[run.status] || 'bg-gray-50 text-gray-600'} />
-            <MetricCard title="Anomalies" value={run.anomaly_count} icon={<ShieldAlert className="w-4 h-4" />} color="bg-rose-50 text-rose-600 border-rose-100" />
+            <MetricCard title="Run ID" value={`#${run.id}`} icon={<Activity className="w-4 h-4" />} color="bg-electric/10 text-electric border-electric/30" />
+            <MetricCard title="Status" value={run.status} icon={<Clock className="w-4 h-4" />} color={STATUS_COLORS[run.status] || 'bg-secondary text-muted-foreground border-border'} />
+            <MetricCard title="Anomalies" value={run.anomaly_count} icon={<ShieldAlert className="w-4 h-4" />} color="bg-red-500/10 text-red-400 border-red-500/30" />
             <MetricCard
               title="Duration"
               value={run.duration_seconds ? `${run.duration_seconds.toFixed(1)}s` : isActive ? '…' : '—'}
               icon={<Clock className="w-4 h-4" />}
-              color="bg-indigo-50 text-indigo-600 border-indigo-100"
+              color="bg-electric/10 text-electric border-electric/30"
             />
           </div>
 
-          {/* Stage progress (while running) */}
           {isActive && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Card className="border-blue-200 bg-blue-50/40">
+              <Card className="border-electric/30 bg-electric/5">
                 <CardContent className="p-4">
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="w-5 h-5 border-2 border-blue-400 border-t-transparent rounded-full animate-spin shrink-0" />
+                    <div className="w-5 h-5 border-2 border-electric border-t-transparent rounded-full animate-spin shrink-0" />
                     <div>
-                      <p className="text-sm font-medium text-blue-800">Analysis in progress…</p>
-                      <p className="text-xs text-blue-600">
+                      <p className="text-sm font-medium text-electric">Analysis in progress…</p>
+                      <p className="text-xs text-electric/80">
                         {run.stage ? (STAGE_LABELS[run.stage] || run.stage) : 'Processing…'}
                       </p>
                     </div>
@@ -528,7 +516,6 @@ export function AnalysisPage() {
                 </CardContent>
               </Card>
 
-              {/* Show model selection as it arrives */}
               {run.model_selection && (
                 <div>
                   <ModelSelectionCard
@@ -540,7 +527,6 @@ export function AnalysisPage() {
             </div>
           )}
 
-          {/* Completed: model selection + results */}
           {run.status === 'completed' && (
             <>
               <ModelSelectionCard selection={run.model_selection} profile={run.profile_result} />
@@ -548,19 +534,17 @@ export function AnalysisPage() {
             </>
           )}
 
-          {/* Failed */}
           {run.status === 'failed' && (
-            <Card className="border-rose-200 bg-rose-50/40">
+            <Card className="border-red-500/30 bg-red-500/5">
               <CardContent className="p-4">
-                <p className="text-sm font-medium text-rose-800">Analysis failed</p>
-                <p className="text-xs text-rose-600 mt-1">
+                <p className="text-sm font-medium text-red-400">Analysis failed</p>
+                <p className="text-xs text-red-400 mt-1">
                   {(run.metrics as any)?.error || 'An unexpected error occurred.'}
                 </p>
               </CardContent>
             </Card>
           )}
 
-          {/* Per-model results (ensemble) */}
           {modelResults && (
             <Card>
               <CardHeader>
@@ -569,12 +553,12 @@ export function AnalysisPage() {
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                   {Object.entries(modelResults).map(([model, result]) => (
-                    <div key={model} className={`p-3 rounded-lg border ${result.available ? 'bg-muted/30 border-border' : 'bg-rose-50/50 border-rose-200'}`}>
+                    <div key={model} className={`p-3 rounded-sm border ${result.available ? 'bg-card border-border' : 'bg-red-500/10 border-red-500/30'}`}>
                       <div className="flex items-center gap-2 mb-1">
                         {result.available
-                          ? <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                          : <XCircle className="w-4 h-4 text-rose-500 shrink-0" />}
-                        <span className="text-xs font-semibold capitalize">{model.replace(/_/g, ' ')}</span>
+                          ? <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                          : <XCircle className="w-4 h-4 text-red-400 shrink-0" />}
+                        <span className="text-xs font-semibold capitalize text-foreground">{model.replace(/_/g, ' ')}</span>
                       </div>
                       {result.available ? (
                         <div className="space-y-1 text-xs text-muted-foreground">
@@ -594,7 +578,7 @@ export function AnalysisPage() {
                           )}
                         </div>
                       ) : (
-                        <p className="text-[10px] text-rose-700 mt-1">
+                        <p className="text-[10px] text-red-400 mt-1">
                           {result.reason || result.error || 'Unavailable'}
                         </p>
                       )}
@@ -605,7 +589,6 @@ export function AnalysisPage() {
             </Card>
           )}
 
-          {/* Download buttons */}
           {run.status === 'completed' && (
             <Card>
               <CardHeader>
@@ -637,7 +620,6 @@ export function AnalysisPage() {
 
       <Separator />
 
-      {/* All runs table */}
       <Card>
         <CardHeader>
           <CardTitle className="text-sm">All Runs</CardTitle>
@@ -656,7 +638,7 @@ export function AnalysisPage() {
                 {runsData?.map((r) => (
                   <tr
                     key={r.id}
-                    className="border-b border-border/50 hover:bg-accent cursor-pointer"
+                    className="border-b border-border/50 hover:bg-secondary transition-colors cursor-pointer"
                     onClick={() => navigate(`/analysis/${r.id}`)}
                   >
                     <td className="py-3 px-4 text-sm font-mono text-muted-foreground">{r.id}</td>
@@ -698,7 +680,7 @@ function MetricCard({ title, value, icon, color }: {
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{title}</p>
             <p className="text-xl font-bold text-foreground capitalize">{value}</p>
           </div>
-          <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${color}`}>{icon}</div>
+          <div className={`w-9 h-9 rounded-sm flex items-center justify-center ${color}`}>{icon}</div>
         </div>
       </CardContent>
     </Card>

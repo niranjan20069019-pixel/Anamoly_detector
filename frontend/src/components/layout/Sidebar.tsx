@@ -28,17 +28,17 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   return (
     <>
       <div
-        className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden"
+        className="fixed inset-0 z-40 bg-black/60 md:hidden"
         onClick={onClose}
         aria-hidden="true"
       />
-      <aside className="fixed left-0 top-0 bottom-0 z-50 w-64 flex flex-col bg-background border-r border-border shadow-xl md:hidden">
+      <aside className="fixed left-0 top-0 bottom-0 z-50 w-64 flex flex-col bg-sidebar border-r border-border">
         <div className="flex items-center justify-between px-4 h-14 border-b border-border">
           <Link to="/" className="flex items-center gap-2 font-bold text-sm" onClick={onClose}>
-            <span className="w-6 h-6 rounded-md bg-blue-600 flex items-center justify-center text-white text-[10px] font-black">TS</span>
-            <span>TSAD</span>
+            <span className="w-6 h-6 rounded-md bg-electric flex items-center justify-center text-white text-[10px] font-black">TS</span>
+            <span className="text-foreground">TSAD</span>
           </Link>
-          <button onClick={onClose} className="p-1.5 text-muted-foreground hover:text-foreground rounded-md" aria-label="Close">
+          <button onClick={onClose} className="p-1.5 text-muted-foreground hover:text-foreground rounded-md hover:bg-secondary" aria-label="Close">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -56,10 +56,10 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                 to={item.path}
                 onClick={onClose}
                 className={cn(
-                  'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all',
+                  'flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium transition-colors',
                   isActive
-                    ? 'bg-blue-600 text-white'
-                    : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                    ? 'bg-electric text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
                 )}
               >
                 <Icon className="w-4 h-4 shrink-0" />

@@ -22,8 +22,8 @@ import type {
 } from '@/types'
 // ── palette ───────────────────────────────────────────────────────────────────
 const LINE_COLORS = [
-  '#3b82f6', '#10b981', '#f59e0b', '#06b6d4',
-  '#8b5cf6', '#ec4899', '#14b8a6', '#f97316',
+  '#3b82f6', '#22d3ee', '#2dd4bf', '#fb923c',
+  '#60a5fa', '#f472b6', '#94a3b8', '#a78bfa',
 ]
 const SEV_CRITICAL = '#ef4444'
 const SEV_WARNING = '#f59e0b'
@@ -74,7 +74,7 @@ function SmartTooltip({ active, payload, sensors, runViz }: {
     (a) => a.row_index === row.__ri,
   )
   return (
-    <div className="bg-background border border-border rounded-lg shadow-lg p-3 text-xs max-w-[280px]">
+    <div className="bg-background border border-border rounded-sm shadow-lg p-3 text-xs max-w-[280px]">
       <p className="font-medium text-foreground mb-1.5 truncate">
         {row.timestamp ? fmtTs(row.timestamp) : `row ${row.__ri}`}
       </p>
@@ -584,7 +584,7 @@ export function ChartPage() {
             if (!active || !payload?.length) return null
             const p = payload[0]?.payload ?? {}
             return (
-              <div className="bg-background border border-border rounded-lg shadow-lg p-2.5 text-xs">
+              <div className="bg-background border border-border rounded-sm shadow-lg p-2.5 text-xs">
                 <p className="font-medium">{p.timestamp ? fmtTs(p.timestamp) : `row ${p.timestamp}`}</p>
                 <p style={{ color: severityColor(p.sev) }} className="font-semibold">{p.sev}</p>
               </div>
@@ -606,7 +606,7 @@ export function ChartPage() {
         <div className="space-y-3">
           {renderScoreChart()}
           {runViz?.score_note && (
-            <p className="text-xs text-amber-600 dark:text-amber-400">{runViz.score_note}</p>
+            <p className="text-xs text-amber-400">{runViz.score_note}</p>
           )}
           <p className="text-[11px] text-muted-foreground">
             Anomaly scores are model outputs and are plotted on their own axis, separate from sensor readings.
@@ -619,10 +619,10 @@ export function ChartPage() {
         <div className="space-y-3">
           {renderTimelineChart()}
           <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-green-500 inline-block" /> Normal periods</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-emerald-500 inline-block" /> Normal periods</span>
             <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-amber-500 inline-block" /> Warning</span>
             <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-red-500 inline-block" /> Critical</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-violet-500 inline-block" /> Sensor fault candidate</span>
+            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-electric inline-block" /> Sensor fault candidate</span>
           </div>
         </div>
       )
@@ -647,7 +647,7 @@ export function ChartPage() {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <TrendingUp className="w-6 h-6 text-blue-500" />
+            <TrendingUp className="w-6 h-6 text-electric" />
             Dataset Chart Explorer
           </h1>
           <p className="text-muted-foreground">
@@ -675,16 +675,16 @@ export function ChartPage() {
 
       {/* Recommendation banner */}
       {recommendation && (
-        <Card className="border-blue-500/40 bg-blue-500/5">
+        <Card className="border-electric/40 bg-electric/5">
           <CardContent className="p-4 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge className="bg-blue-600 text-white gap-1">
+              <Badge className="bg-electric text-white gap-1">
                 <Sparkles className="w-3 h-3" /> Recommended Visualization
               </Badge>
               <span className="text-sm font-semibold text-foreground">{recommendation.label}</span>
               {!appliedRecommendation && (
                 <button
-                  className="text-xs text-blue-500 hover:underline"
+                  className="text-xs text-electric hover:underline"
                   onClick={() => {
                     setChartKind(recommendation.chart_type as ChartKind)
                     setAppliedRecommendation(true)
@@ -711,7 +711,7 @@ export function ChartPage() {
                   }}
                   className={`text-[11px] px-2 py-1 rounded-full border transition-colors
                     ${effectiveKind === t.type
-                      ? 'bg-blue-600 text-white border-blue-600'
+                      ? 'bg-electric text-white border-electric'
                       : 'border-border text-muted-foreground hover:bg-accent'}`}
                 >
                   {t.label}
@@ -719,7 +719,7 @@ export function ChartPage() {
               ))}
             </div>
             {recommendation.label_note && (
-              <p className="text-xs text-amber-600 dark:text-amber-400">{recommendation.label_note}</p>
+              <p className="text-xs text-amber-400">{recommendation.label_note}</p>
             )}
             {recommendation.model_note && (
               <p className="text-xs text-muted-foreground">{recommendation.model_note}</p>
@@ -785,7 +785,7 @@ export function ChartPage() {
                   <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${openSensors ? 'rotate-180' : ''}`} />
                 </button>
                 {openSensors && (
-                  <div className="absolute top-11 left-0 right-0 z-50 bg-background border border-border rounded-lg shadow-lg p-2 max-h-64 overflow-y-auto">
+                  <div className="absolute top-11 left-0 right-0 z-50 bg-background border border-border rounded-sm shadow-lg p-2 max-h-64 overflow-y-auto">
                     {(viz?.feature_columns ?? []).map((col) => {
                       const isPrimary = viz?.primary_sensors.includes(col)
                       const isAnomalous = viz?.anomalous_sensors.includes(col)
@@ -843,7 +843,7 @@ export function ChartPage() {
                       onClick={() => { setChartKind(kind); setAppliedRecommendation(kind === recommendation?.chart_type) }}
                       className={`flex items-center justify-center gap-1 px-2.5 h-9 rounded-md border text-xs font-medium transition-all
                         ${effectiveKind === kind
-                          ? 'bg-blue-600 text-white border-blue-600'
+                          ? 'bg-electric text-white border-electric'
                           : enabled
                             ? 'bg-background border-input text-muted-foreground hover:bg-accent'
                             : 'bg-background border-input text-muted-foreground/40 cursor-not-allowed'}`}
@@ -872,7 +872,7 @@ export function ChartPage() {
                     ${disabled
                       ? 'border-input text-muted-foreground/40 cursor-not-allowed'
                       : on
-                        ? 'bg-blue-50 dark:bg-blue-950 border-blue-300 text-blue-600'
+                        ? 'bg-electric/10 bg-electric/10 border-electric/50 text-electric'
                         : 'border-input text-muted-foreground hover:bg-accent'}`}
                 >
                   {on ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -919,7 +919,7 @@ export function ChartPage() {
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="text-sm flex items-center gap-2">
-              <Activity className="w-4 h-4 text-blue-500" />
+              <Activity className="w-4 h-4 text-electric" />
               {CHART_OPTIONS.find((c) => c.kind === effectiveKind)?.label ?? 'Chart'}
               {viz?.timestamp_column && (
                 <span className="text-muted-foreground font-normal text-xs">— x: {viz.timestamp_column}</span>
@@ -959,17 +959,17 @@ export function ChartPage() {
           {/* Legend */}
           {viz && (
             <div className="flex flex-wrap items-center gap-3 mt-3 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-blue-500 inline-block" /> Sensor reading</span>
-              {showNormalRange && <span className="flex items-center gap-1"><span className="w-3 h-2 bg-green-500/20 border border-green-500/40 inline-block" /> Estimated normal range</span>}
+              <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-electric inline-block" /> Sensor reading</span>
+              {showNormalRange && <span className="flex items-center gap-1"><span className="w-3 h-2 bg-emerald-500/20 border border-green-500/40 inline-block" /> Estimated normal range</span>}
               {showAnomalies && hasRun && <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500 inline-block" /> Detected critical</span>}
               {showAnomalies && hasRun && <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500 inline-block" /> Detected warning</span>}
-              {runViz?.has_sensor_faults && <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-violet-500 inline-block" /> Sensor fault candidate</span>}
+              {runViz?.has_sensor_faults && <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-electric inline-block" /> Sensor fault candidate</span>}
               {hasLabels && showGroundTruth && (
                 <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 rotate-45 bg-red-900 inline-block" /> Ground-truth attack label
+                  <span className="w-2 h-2 rotate-45 bg-red-500/20 inline-block" /> Ground-truth attack label
                 </span>
               )}
-              {hasScores && showScores && <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-indigo-500 inline-block" /> Anomaly score axis view</span>}
+              {hasScores && showScores && <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-electric inline-block" /> Anomaly score axis view</span>}
             </div>
           )}
 
@@ -987,7 +987,7 @@ export function ChartPage() {
             </p>
           )}
           {viz && hasRun && !runViz?.has_scores && effectiveKind === 'score' && (
-            <p className="mt-3 text-xs text-amber-600 dark:text-amber-400">
+            <p className="mt-3 text-xs text-amber-400">
               No anomaly score series is available for this run; scores are never fabricated.
             </p>
           )}
@@ -1019,7 +1019,7 @@ export function ChartPage() {
               <Card key={s.name} className="border-border">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-xs flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-electric shrink-0" />
                     {s.name}
                     {s.missing > 0 && (
                       <Badge variant="warning" className="text-[9px]">{s.missing} missing</Badge>
@@ -1098,7 +1098,7 @@ export function ChartPage() {
                     <tr>
                       <td colSpan={6} className="px-4 py-3 text-xs text-muted-foreground text-center">
                         Showing first 50 of {runViz.anomalies.length} aligned events.
-                        <button className="ml-2 text-blue-500 hover:underline"
+                        <button className="ml-2 text-electric hover:underline"
                           onClick={() => navigate(`/anomalies?run_id=${runViz.run_id}`)}>
                           View all →
                         </button>

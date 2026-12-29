@@ -7,7 +7,6 @@ import { FileUpload } from '@/components/upload/FileUpload'
 import { api } from '@/services/api'
 import { toast } from '@/hooks/use-toast'
 
-// Pipeline step display
 const PIPELINE_STEPS = [
   { id: 'upload', label: 'Upload CSV' },
   { id: 'validate', label: 'Validate dataset' },
@@ -40,8 +39,8 @@ export function UploadPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Upload Dataset</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-xl md:text-2xl font-bold tracking-tight">Upload Dataset</h1>
+          <p className="text-xs text-muted-foreground">
             Upload a CSV file — the system will automatically profile it and select the best model.
           </p>
         </div>
@@ -52,23 +51,22 @@ export function UploadPage() {
         </div>
       </div>
 
-      {/* Pipeline overview */}
-      <Card className="bg-gradient-to-r from-indigo-50 to-blue-50 border-indigo-200">
+      <Card>
         <CardContent className="p-4">
           <div className="flex items-center gap-2 mb-3">
-            <Zap className="w-4 h-4 text-indigo-600" />
-            <span className="text-sm font-semibold text-indigo-800">Intelligent Processing Pipeline</span>
+            <Zap className="w-4 h-4 text-electric" />
+            <span className="text-sm font-semibold text-foreground">Intelligent Processing Pipeline</span>
           </div>
           <div className="flex flex-wrap gap-2">
             {PIPELINE_STEPS.map((step, i) => (
               <div key={step.id} className="flex items-center gap-1.5">
-                <div className={`px-2.5 py-1 rounded-full text-xs font-medium
-                  ${uploadedDataset && i === 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-white text-indigo-700 border border-indigo-200'}`}>
+                <div className={`px-2.5 py-1 rounded-sm text-xs font-medium
+                  ${uploadedDataset && i === 0 ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : 'bg-secondary text-muted-foreground border border-border'}`}>
                   {uploadedDataset && i === 0 && <CheckCircle2 className="w-3 h-3 inline mr-1" />}
                   {step.label}
                 </div>
                 {i < PIPELINE_STEPS.length - 1 && (
-                  <ArrowRight className="w-3 h-3 text-indigo-400" />
+                  <ArrowRight className="w-3 h-3 text-muted-foreground" />
                 )}
               </div>
             ))}
@@ -80,7 +78,7 @@ export function UploadPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <FileText className="w-5 h-5 text-blue-600" />
+              <FileText className="w-5 h-5 text-electric" />
               Select CSV File
             </CardTitle>
             <p className="text-xs text-muted-foreground mt-1">
@@ -101,9 +99,9 @@ export function UploadPage() {
       </div>
 
       {uploadedDataset && (
-        <Card className="border-emerald-200 bg-emerald-50/50">
+        <Card className="border-emerald-500/30 bg-emerald-500/10">
           <CardContent className="p-6 flex flex-col md:flex-row md:items-center gap-4">
-            <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 shrink-0">
+            <div className="w-10 h-10 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
               <CheckCircle2 className="w-5 h-5" />
             </div>
             <div className="flex-1">
@@ -118,7 +116,7 @@ export function UploadPage() {
               <Button
                 onClick={handleAutoAnalysis}
                 disabled={launching}
-                className="bg-indigo-600 text-white hover:bg-indigo-700"
+                className="bg-electric text-white hover:bg-electric/90"
               >
                 {launching ? (
                   <>

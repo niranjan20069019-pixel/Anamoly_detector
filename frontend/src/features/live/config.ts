@@ -5,19 +5,19 @@ export type MetricId = 'cpu' | 'memory' | 'disk' | 'network' | 'temperature'
 
 export const METRICS: Record<MetricId, { label: string; unit: string; percent: boolean; series: Series[] }> = {
   cpu: { label: 'CPU utilization', unit: '%', percent: true, series: [{ key: 'cpu_percent', label: 'CPU', color: '#3b82f6' }] },
-  memory: { label: 'Memory utilization', unit: '%', percent: true, series: [{ key: 'memory_percent', label: 'Memory', color: '#a78bfa' }] },
+  memory: { label: 'Memory utilization', unit: '%', percent: true, series: [{ key: 'memory_percent', label: 'Memory', color: '#60a5fa' }] },
   disk: {
     label: 'Disk activity', unit: 'MB/s', percent: false,
     series: [
       { key: 'disk_read_mbps', label: 'Disk read', color: '#22d3ee' },
-      { key: 'disk_write_mbps', label: 'Disk write', color: '#cbd5e1' },
+      { key: 'disk_write_mbps', label: 'Disk write', color: '#94a3b8' },
     ],
   },
   network: {
     label: 'Network throughput', unit: 'MB/s', percent: false,
     series: [
       { key: 'net_down_mbps', label: 'Download', color: '#2dd4bf' },
-      { key: 'net_up_mbps', label: 'Upload', color: '#f472b6' },
+      { key: 'net_up_mbps', label: 'Upload', color: '#94a3b8' },
     ],
   },
   temperature: { label: 'CPU temperature', unit: '°C', percent: false, series: [{ key: 'temperature_c', label: 'Temperature', color: '#fb923c' }] },

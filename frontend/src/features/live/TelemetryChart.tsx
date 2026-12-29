@@ -27,7 +27,7 @@ interface Props {
 
 export function TelemetryChart({ history, alerts, view, onView, onInspect, hasTemperature }: Props) {
   const [span, setSpan] = useState(60_000)
-  const [offset, setOffset] = useState(0) // ms behind the newest sample; 0 follows live
+  const [offset, setOffset] = useState(0)
   const [frozen, setFrozen] = useState<Sample[] | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; offset: number } | null>(null)
@@ -60,7 +60,6 @@ export function TelemetryChart({ history, alerts, view, onView, onInspect, hasTe
     : METRICS[view].series
   const unitOf = (key: string) => Object.values(METRICS).find((m) => m.series.some((s) => s.key === key))!.unit
 
-  // In compare mode, rates are scaled to their own peak in the window.
   const peaks = Object.fromEntries(
     series.map((s) => [s.key, unitOf(s.key) === '%' ? 100 : Math.max(...visible.map((v) => v[s.key] ?? 0), 0.01)]),
   )
@@ -83,7 +82,7 @@ export function TelemetryChart({ history, alerts, view, onView, onInspect, hasTe
     <Card className="p-4 md:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
         <div>
-          <h2 className="font-semibold">Real-time telemetry</h2>
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Real-time telemetry</h2>
           <p className="text-xs text-muted-foreground">
             {compare ? 'Relative trends: rates scaled to their peak in this window' : `${METRICS[view].label} (${METRICS[view].unit})`}
           </p>
@@ -93,19 +92,19 @@ export function TelemetryChart({ history, alerts, view, onView, onInspect, hasTe
             aria-label="Sensor"
             value={view}
             onChange={(e) => onView(e.target.value as ChartView)}
-            className="h-9 rounded-md border border-border bg-secondary px-2 text-sm"
+            className="h-9 rounded-sm border border-border bg-secondary px-2 text-xs text-foreground"
           >
             {(Object.keys(METRICS) as MetricId[])
               .filter((id) => id !== 'temperature' || hasTemperature)
               .map((id) => <option key={id} value={id}>{METRICS[id].label}</option>)}
             <option value="compare">Compare trends</option>
           </select>
-          <div className="flex rounded-md border border-border p-0.5">
+          <div className="flex rounded-sm border border-border p-0.5">
             {WINDOWS.map((w) => (
               <button
                 key={w.label}
                 onClick={() => { setSpan(w.ms); setOffset(0) }}
-                className={cn('px-2.5 py-1 text-xs rounded', span === w.ms ? 'bg-primary text-white' : 'text-muted-foreground hover:text-foreground')}
+                className={cn('px-2.5 py-1 text-xs rounded-sm', span === w.ms ? 'bg-electric text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}
               >
                 {w.label}
               </button>
@@ -152,7 +151,7 @@ export function TelemetryChart({ history, alerts, view, onView, onInspect, hasTe
                   const key = String(item.dataKey)
                   return [`${fmt(item.payload[`raw_${key}`], unitOf(key))} ${unitOf(key)}`, name]
                 }}
-                contentStyle={{ background: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', borderRadius: 8, fontSize: 12 }}
+                contentStyle={{ background: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', borderRadius: 6, fontSize: 12 }}
               />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               {series.map((s, i) =>

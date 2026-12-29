@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from 'react'
 import { Area, AreaChart, ResponsiveContainer, YAxis } from 'recharts'
-import { Cpu, HardDrive, MemoryStick, Network, Play, RotateCw, ShieldCheck, Square, Thermometer } from 'lucide-react'
+import { Cpu, HardDrive, MemoryStick, Network, Play, Maximize, RotateCw, ShieldCheck, Square, Thermometer } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -9,14 +9,16 @@ import { live, type LiveState } from './store'
 import type { Alert, ProcessUsage, RuleKey, Sample } from './types'
 
 const ICONS = { cpu: Cpu, memory: MemoryStick, disk: HardDrive, network: Network, temperature: Thermometer }
+
 const TONE = {
-  normal: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
+  normal: 'text-electric bg-electric/10 border-electric/30',
   warning: 'text-amber-400 bg-amber-500/10 border-amber-500/30',
   critical: 'text-red-400 bg-red-500/10 border-red-500/30',
   neutral: 'text-slate-400 bg-slate-500/10 border-slate-500/30',
 }
+
 const Pill = ({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) => (
-  <span className={cn('rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider whitespace-nowrap', TONE[tone])}>{children}</span>
+  <span className={cn('rounded-sm border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider whitespace-nowrap', TONE[tone])}>{children}</span>
 )
 
 export function MonitorHeader({ state }: { state: LiveState }) {
@@ -33,13 +35,13 @@ export function MonitorHeader({ state }: { state: LiveState }) {
     <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
       <div>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">LIVE SYSTEM HEALTH MONITOR</h1>
-          <span className={cn('inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold', isLive ? TONE.normal : state.status === 'reconnecting' ? TONE.warning : TONE.neutral)}>
+          <h1 className="text-xl md:text-2xl font-bold tracking-tight">LIVE INDUSTRIAL HEALTH MONITOR</h1>
+          <span className={cn('inline-flex items-center gap-2 rounded-sm border px-3 py-1 text-xs font-bold', isLive ? TONE.normal : state.status === 'reconnecting' ? TONE.warning : TONE.neutral)}>
             <span className={cn('h-2 w-2 rounded-full bg-current', isLive && 'animate-pulse')} />
             {isLive ? 'LIVE' : 'NOT LIVE'}
           </span>
         </div>
-        <p className="text-sm text-muted-foreground">Real-time telemetry monitoring and intelligent anomaly observation.</p>
+        <p className="text-xs text-muted-foreground">Real-time telemetry monitoring and intelligent anomaly observation.</p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <div className="text-right text-xs">
@@ -51,6 +53,12 @@ export function MonitorHeader({ state }: { state: LiveState }) {
           {state.running ? 'Stop Monitoring' : 'Start Monitoring'}
         </Button>
         <Button variant="outline" size="icon" onClick={live.reconnect} aria-label="Reconnect"><RotateCw className="w-4 h-4" /></Button>
+        <Button
+          variant="outline" size="icon" aria-label="Toggle full screen" title="Full screen"
+          onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())}
+        >
+          <Maximize className="w-4 h-4" />
+        </Button>
       </div>
     </header>
   )
@@ -61,7 +69,7 @@ const Spark = memo(function Spark({ history, series, percent, height }: { histor
     <div style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={withGaps(history.slice(-60))} margin={{ top: 4, bottom: 0, left: 0, right: 0 }}>
-          <YAxis hide domain={percent ? [0, 100] : [0, 'auto']} />
+          <YAxis hide domain={percent ? [0, 100] : [0, (max: number) => Math.max(max, 1)]} />
           {series.map((s) => (
             <Area key={s.key} dataKey={s.key} type="monotone" stroke={s.color} fill={s.color} fillOpacity={0.12} strokeWidth={1.8} isAnimationActive={false} />
           ))}
@@ -94,7 +102,7 @@ export function SummaryCards({ state, selected, onSelect }: { state: LiveState; 
         const status = value == null ? 'No data' : stale ? 'Last reading' : alert ? alert.severity : tone === 'normal' ? 'Normal' : 'Measuring'
         return (
           <button key={id} onClick={() => onSelect(id)} className="text-left">
-            <Card className={cn('p-4 h-full transition-colors duration-500 hover:border-primary/60', selected === id && 'border-primary/60', alert?.severity === 'critical' && 'border-red-500/70', alert?.severity === 'warning' && 'border-amber-500/70', stale && 'opacity-70')}>
+            <Card className={cn('p-4 h-full transition-colors duration-300 hover:border-electric/50', selected === id && 'border-electric/60', alert?.severity === 'critical' && 'border-red-500/70', alert?.severity === 'warning' && 'border-amber-500/70', stale && 'opacity-60')}>
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground"><Icon className="w-4 h-4" />{m.label}</span>
                 <Pill tone={tone}>{status}</Pill>
@@ -121,14 +129,14 @@ export function ResourceTrends({ history, selected, onSelect }: { history: Sampl
   const latest = last(history)
   return (
     <section>
-      <h2 className="font-semibold mb-3">System resource overview <span className="text-xs font-normal text-muted-foreground">last 60 samples · click to enlarge</span></h2>
+      <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">System resource overview <span className="text-xs font-normal text-muted-foreground">last 60 samples · click to enlarge</span></h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         {(Object.keys(METRICS) as MetricId[]).map((id) => {
           const m = METRICS[id]
           const missing = id === 'temperature' && latest?.temperature_c == null
           return (
             <button key={id} disabled={missing} onClick={() => onSelect(id)} className="text-left">
-              <Card className={cn('p-3', selected === id && 'border-primary/60')}>
+              <Card className={cn('p-3', selected === id && 'border-electric/60')}>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">{m.label}</span>
                   <span className="font-mono tabular-nums">{m.series.map((s) => fmt(latest?.[s.key], m.unit)).join(' / ')} {m.unit}</span>
@@ -154,7 +162,7 @@ export function AlertPanel({ alerts, monitoring, onInspect }: { alerts: Alert[];
   return (
     <Card className="p-4 flex flex-col max-h-[540px]">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="font-semibold">Live alerts</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Live alerts</h2>
         <Pill tone={active ? 'warning' : monitoring ? 'normal' : 'neutral'}>{active ? `${active} active` : monitoring ? 'No active alerts' : 'Not monitoring'}</Pill>
       </div>
       {alerts.length === 0 ? (
@@ -170,7 +178,7 @@ export function AlertPanel({ alerts, monitoring, onInspect }: { alerts: Alert[];
       ) : (
         <ul className="space-y-2 overflow-y-auto">
           {alerts.map((a) => (
-            <li key={a.id} className={cn('rounded-lg border p-3 border-l-4', a.severity === 'critical' ? 'border-l-red-500' : 'border-l-amber-500', a.endedAt !== null && 'opacity-60')}>
+            <li key={a.id} className={cn('rounded-sm border p-3 border-l-4', a.severity === 'critical' ? 'border-l-red-500' : 'border-l-amber-500', a.endedAt !== null && 'opacity-60')}>
               <div className="flex items-center justify-between gap-2">
                 <Pill tone={a.severity}>{a.severity}</Pill>
                 <span className="font-mono text-xs text-muted-foreground">{clock(a.t)}{a.endedAt !== null && ' · ended'}</span>
@@ -189,17 +197,17 @@ export function AlertPanel({ alerts, monitoring, onInspect }: { alerts: Alert[];
 }
 
 export function ActivityTimeline({ state }: { state: LiveState }) {
-  const dot = { info: 'bg-blue-500', ok: 'bg-emerald-500', warning: 'bg-amber-500', critical: 'bg-red-500' }
+  const dot = { info: 'bg-electric', ok: 'bg-emerald-500', warning: 'bg-amber-500', critical: 'bg-red-500' }
   return (
     <Card className="p-4">
       <div className="flex justify-between mb-3">
-        <h2 className="font-semibold">Monitoring activity</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Monitoring activity</h2>
         <span className="text-xs text-muted-foreground tabular-nums">{state.history.length} samples held</span>
       </div>
       <ol className="space-y-2.5 max-h-64 overflow-y-auto">
         {state.events.map((e) => (
           <li key={e.id} className="flex gap-3 text-sm">
-            <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', dot[e.kind])} />
+            <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-sm', dot[e.kind])} />
             <span className="font-mono text-xs text-muted-foreground mt-0.5">{clock(e.t)}</span>
             <span>{e.text}</span>
           </li>
@@ -212,7 +220,7 @@ export function ActivityTimeline({ state }: { state: LiveState }) {
 export function ProcessTable({ processes }: { processes: ProcessUsage[] }) {
   return (
     <Card className="p-4">
-      <h2 className="font-semibold mb-3">Top processes</h2>
+      <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Top processes</h2>
       {processes.length === 0 ? (
         <p className="text-sm text-muted-foreground">No process data yet.</p>
       ) : (

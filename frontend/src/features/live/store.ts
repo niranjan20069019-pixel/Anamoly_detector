@@ -164,7 +164,8 @@ export const live = {
     }
     return () => {
       halt()
-      if (state.running) {
+      // Skip the log before any telemetry (e.g. StrictMode's immediate remount).
+      if (state.running && state.history.length > 0) {
         resetRules()
         log('info', 'Collection paused: left Live Monitor')
       }

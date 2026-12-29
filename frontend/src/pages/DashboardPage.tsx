@@ -10,7 +10,7 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts'
-import { Activity, Upload, ShieldAlert, Bot, TrendingUp, Clock, Play, RefreshCw } from 'lucide-react'
+import { Activity, Upload, ShieldAlert, Bot, TrendingUp as TrendingUpIcon, Clock, Play, RefreshCw, ChevronRight } from 'lucide-react'
 import { api } from '@/services/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -19,7 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { usePolling } from '@/hooks/use-polling'
 import type { DashboardStats } from '@/types'
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6']
+const COLORS = ['#3b82f6', '#22d3ee', '#2dd4bf', '#fb923c', '#ef4444']
 
 export function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null)
@@ -74,8 +74,8 @@ export function DashboardPage() {
     <div className="space-y-6">
       <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-xl md:text-2xl font-bold tracking-tight">Dashboard</h1>
+          <p className="text-xs text-muted-foreground">
             Overview of datasets, analysis runs, and detected anomalies.
           </p>
         </div>
@@ -103,7 +103,7 @@ export function DashboardPage() {
           title="Datasets"
           value={stats.total_datasets}
           icon={<Upload className="w-5 h-5" />}
-          color="bg-blue-50 text-blue-600 border-blue-100"
+          color="bg-electric/10 text-electric border-electric/30"
           trend="+12% vs last week"
           trendUp
         />
@@ -111,7 +111,7 @@ export function DashboardPage() {
           title="Analysis Runs"
           value={stats.total_analysis_runs}
           icon={<Activity className="w-5 h-5" />}
-          color="bg-indigo-50 text-indigo-600 border-indigo-100"
+          color="bg-electric/10 text-electric border-electric/30"
           trend="+8% vs last week"
           trendUp
         />
@@ -119,7 +119,7 @@ export function DashboardPage() {
           title="Anomalies Detected"
           value={stats.total_anomalies}
           icon={<ShieldAlert className="w-5 h-5" />}
-          color="bg-rose-50 text-rose-600 border-rose-100"
+          color="bg-red-500/10 text-red-500 border-red-500/30"
           trend="-4% vs last week"
           trendUp={false}
         />
@@ -127,7 +127,7 @@ export function DashboardPage() {
           title="Models"
           value={stats.total_analysis_runs > 0 ? Math.ceil(stats.total_analysis_runs / 3) : 0}
           icon={<Bot className="w-5 h-5" />}
-          color="bg-violet-50 text-violet-600 border-violet-100"
+          color="bg-electric/10 text-electric border-electric/30"
           trend="Ready to deploy"
         />
       </div>
@@ -135,7 +135,7 @@ export function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <CardTitle className="text-sm">Anomaly Distribution</CardTitle>
+            <CardTitle className="text-xs">Anomaly Distribution</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="h-64 w-full">
@@ -166,7 +166,7 @@ export function DashboardPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <CardTitle className="text-sm">Runs by Status</CardTitle>
+            <CardTitle className="text-xs">Runs by Status</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="h-64 w-full">
@@ -191,7 +191,7 @@ export function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <CardTitle className="text-sm">Recent Activity</CardTitle>
+            <CardTitle className="text-xs">Recent Activity</CardTitle>
           </CardHeader>
           <CardContent className="p-0 pt-4">
             <div className="overflow-x-auto">
@@ -208,7 +208,7 @@ export function DashboardPage() {
                   {stats.recent_activity.map((run) => (
                     <tr
                       key={run.id}
-                      className="border-b border-border/50 hover:bg-accent transition-colors"
+                      className="border-b border-border/50 hover:bg-secondary transition-colors"
                     >
                       <td className="py-3 text-sm text-foreground">{run.dataset_filename}</td>
                       <td className="py-3 text-sm">
@@ -256,7 +256,7 @@ export function DashboardPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <CardTitle className="text-sm">Quick Actions</CardTitle>
+            <CardTitle className="text-xs">Quick Actions</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <QuickActionRow icon={<Play className="w-4 h-4" />} label="Start New Analysis" />
@@ -273,7 +273,7 @@ function StatCardWithTrend({
   title,
   value,
   icon,
-  color = 'bg-blue-50 text-blue-600 border-blue-100',
+  color = 'bg-electric/10 text-electric border-electric/30',
   trend,
   trendUp,
 }: {
@@ -295,12 +295,12 @@ function StatCardWithTrend({
             <p className="text-2xl font-bold text-foreground">{value}</p>
             {trend && (
               <p className="text-xs font-medium mt-1 flex items-center gap-1">
-                {trendUp ? <TrendingUp className="w-3 h-3" /> : <TrendingDownIcon className="w-3 h-3" />}
+                {trendUp ? <TrendingUpIcon className="w-3 h-3" /> : <TrendingDownIcon className="w-3 h-3" />}
                 {trend}
               </p>
             )}
           </div>
-          <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${color}`}>
+          <div className={`w-10 h-10 rounded-sm flex items-center justify-center ${color}`}>
             {icon}
           </div>
         </div>
@@ -335,29 +335,10 @@ function CardFooterBar({ children }: { children: React.ReactNode }) {
 function QuickActionRow({ icon, label }: { icon: React.ReactNode; label: string }) {
   return (
     <Button
-      className="w-full flex items-center justify-between text-left bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-500/20"
+      className="w-full flex items-center justify-between text-left bg-electric text-white hover:bg-electric/90 shadow-sm shadow-electric/20"
     >
       <span className="flex items-center gap-2">{icon} {label}</span>
-      <ChevronRightSvg />
+      <ChevronRight className="w-4 h-4 opacity-50" />
     </Button>
-  )
-}
-
-function ChevronRightSvg() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="w-4 h-4 opacity-50"
-    >
-      <path d="m9 18 6-6-6-6" />
-    </svg>
   )
 }
