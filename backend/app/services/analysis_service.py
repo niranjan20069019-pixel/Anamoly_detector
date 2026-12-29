@@ -33,6 +33,7 @@ from app.schemas.analysis import (
 )
 from app.services.background_jobs import job_processor
 from app.services.ml_service import MLService
+from app.services.explanation_service import explanation_engine
 
 logger = logging.getLogger(__name__)
 
@@ -661,6 +662,33 @@ class AnalysisService:
                     col: float(df[col].iloc[row_idx])
                     for col in feature_columns if col in df.columns
                 }
+
+            # Backfill a data-driven explanation for events that the model /
+            # assessment engine did not explain (e.g. single-model runs). This
+            # only fills in the explanation text — it does not alter the
+            # detection score, flag, threshold, or severity.
+            if not explanation:
+                try:
+                    _expl = explanation_engine.explain_event(
+                        event={
+                            "timestamp": str(ts) if ts else None,
+                            "anomaly_score": score,
+                            "threshold": thresh,
+                            "severity": severity or category or "WARNING",
+                            "category": category,
+                            "sensor": sensor,
+                            "is_sensor_fault": is_sensor_fault,
+                            "feature_values": feature_values or {},
+                        },
+                        df=df,
+                        feature_columns=list(feature_columns),
+                        timestamp_column=timestamp_column,
+                        row_idx=row_idx,
+                    )
+                    explanation = _expl.narrative or explanation
+                    sensor = sensor or _expl.affected_sensor
+                except Exception:
+                    pass
 
             # For single-model runs (no ensemble assessment) derive the
             # severity from the score-to-threshold ratio so the dashboard's

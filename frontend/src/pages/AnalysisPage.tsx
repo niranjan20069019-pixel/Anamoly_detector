@@ -6,13 +6,18 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import {
-  Activity, Play, ShieldAlert, Clock, RefreshCw, Download,
-  CheckCircle2, XCircle, Brain, BarChart3, Zap, ChevronDown, ChevronUp,
+  Activity, AlertTriangle, Clock, Download, FileText, Play,
+  RefreshCw, ShieldAlert, CheckCircle2, XCircle, Brain, BarChart3, Zap,
+  ChevronDown, ChevronUp, Download as DownloadIcon, List,
 } from 'lucide-react'
 import { usePolling } from '@/hooks/use-polling'
 import { toast } from '@/hooks/use-toast'
-import type { AnalysisRunDetail, DatasetListItem, ModelResult, ModelSelectionResult, DatasetProfile } from '@/types'
+import type {
+  AnalysisRunDetail, DatasetListItem, ModelResult, ModelSelectionResult,
+  DatasetProfile, ExplanationRunResponse,
+} from '@/types'
 import { SUPPORTED_ALGORITHMS } from '@/types'
+import { TSADStatusBadge } from '@/components/dashboard/TSADAlertCard'
 
 const STATUS_COLORS: Record<string, string> = {
   pending: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
@@ -85,7 +90,7 @@ function ModelSelectionCard({ selection, profile }: {
     ? 'text-red-400' : 'text-amber-400'
 
   return (
-    <Card className="border-electric/30 bg-electric/5">
+    <Card className="rounded-xl border border-electric/30 bg-electric/5">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-sm text-foreground">
           <Brain className="w-4 h-4 text-electric" />
@@ -215,7 +220,7 @@ function ResultsSummaryCard({ run }: { run: AnalysisRunDetail }) {
   const timing = metrics.timing || {}
 
   return (
-    <Card className="border-emerald-500/30 bg-emerald-500/5">
+    <Card className="rounded-xl border border-emerald-500/30 bg-emerald-500/5">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-sm text-foreground">
           <BarChart3 className="w-4 h-4 text-emerald-400" />
@@ -282,6 +287,193 @@ function ResultsSummaryCard({ run }: { run: AnalysisRunDetail }) {
   )
 }
 
+function AnomalyExplanationSection({ explanation }: {
+  explanation: ExplanationRunResponse
+}) {
+  const anomalies = explanation.anomalies
+
+  return (
+    <Card className="rounded-xl border border-electric/30 bg-electric/5">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-sm text-foreground">
+          <AlertTriangle className="w-4 h-4 text-electric" />
+          Anomaly Explanation &amp; Incident Report
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {[
+            { label: 'Anomalies', value: explanation.anomaly_count.toLocaleString(), color: 'text-red-400' },
+            { label: 'Critical', value: explanation.critical_count.toLocaleString(), color: 'text-red-500' },
+            { label: 'Warning', value: explanation.warning_count.toLocaleString(), color: 'text-amber-500' },
+            { label: 'Sensors affected', value: explanation.sensors_affected.length || 0, color: 'text-electric' },
+          ].map(({ label, value, color }) => (
+            <div key={label} className="bg-card rounded-sm p-3 border border-border">
+              <p className="text-xs text-muted-foreground">{label}</p>
+              <p className={`text-lg font-bold mt-0.5 ${color}`}>{value}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="pt-1 border-t border-border">
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">
+            Detected anomalies
+          </p>
+          <div className="space-y-3">
+            {anomalies.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No anomalies detected in this run.</p>
+            ) : (
+              anomalies.map((a) => {
+                const d = a.explanation_detail
+                return (
+                  <div key={a.id} className="rounded-sm border border-border bg-card p-4">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-3">
+                      <div>
+                        <p className="text-xs font-semibold text-foreground">
+                          Anomaly #{a.id} &bull; {new Date(a.timestamp).toLocaleString()}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground truncate max-w-md">
+                          Sensor: {a.sensor || '—'} &nbsp;|&nbsp;
+                          Model: {a.model_name || '—'} &nbsp;|&nbsp;
+                          Score: {a.anomaly_score.toFixed(3)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <TSADStatusBadge status={a.severity} />
+                        <Badge variant="secondary" className="text-xs bg-secondary text-muted-foreground border-border">
+                          {d?.pattern || '—'}
+                        </Badge>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs mb-3">
+                      <div className="bg-secondary rounded-sm p-2 border border-border/50">
+                        <p className="text-muted-foreground">Observed value</p>
+                        <p className="font-mono font-bold text-foreground">
+                          {d?.observed_value != null ? d.observed_value.toFixed(4) : '—'}
+                        </p>
+                      </div>
+                      <div className="bg-secondary rounded-sm p-2 border border-border/50">
+                        <p className="text-muted-foreground">Baseline / expected</p>
+                        <p className="font-mono font-bold text-foreground">
+                          {d?.baseline_value != null ? d.baseline_value.toFixed(4) : '—'}
+                        </p>
+                      </div>
+                      <div className="bg-secondary rounded-sm p-2 border border-border/50">
+                        <p className="text-muted-foreground">Deviation</p>
+                        <p className="font-mono font-bold text-foreground">
+                          {d?.deviation != null ? `${d.deviation.toFixed(1)}σ` : '—'}
+                        </p>
+                      </div>
+                      <div className="bg-secondary rounded-sm p-2 border border-border/50">
+                        <p className="text-muted-foreground">Direction</p>
+                        <p className="font-mono font-bold text-foreground capitalize">
+                          {d?.direction || '—'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      {d && (
+                        <>
+                          <div>
+                            <p className="text-[10px] font-medium text-electric uppercase tracking-wider mb-1">
+                              Observed behaviour
+                            </p>
+                            <p className="text-sm text-foreground leading-relaxed">{d.observed}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-medium text-electric uppercase tracking-wider mb-1">
+                              Why it is abnormal
+                            </p>
+                            <p className="text-sm text-foreground leading-relaxed">{d.abnormal}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-medium text-electric uppercase tracking-wider mb-1">
+                              Difference from surrounding behaviour
+                            </p>
+                            <p className="text-sm text-foreground leading-relaxed">{d.difference}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-medium text-electric uppercase tracking-wider mb-1">
+                              Statistical evidence
+                            </p>
+                            <p className="text-sm text-foreground leading-relaxed">{d.statistical_evidence}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-medium text-electric uppercase tracking-wider mb-1">
+                              Possible technical reasons
+                            </p>
+                            <p className="text-sm text-foreground leading-relaxed">{d.possible_reasons}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-medium text-electric uppercase tracking-wider mb-1">
+                              Sensors to investigate
+                            </p>
+                            <p className="text-sm text-foreground leading-relaxed">
+                              {d.investigate_sensors.length ? d.investigate_sensors.join(', ') : 'the affected sensor only'}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-medium text-electric uppercase tracking-wider mb-1">
+                              Additional evidence needed
+                            </p>
+                            <p className="text-sm text-foreground leading-relaxed">{d.additional_evidence}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-medium text-electric uppercase tracking-wider mb-1">
+                              Recommended actions
+                            </p>
+                            <ul className="list-disc list-inside text-sm text-foreground space-y-1 leading-relaxed">
+                              {d.recommendations.map((r, i) => (
+                                <li key={i}>{r}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )
+              })
+            )}
+          </div>
+        </div>
+
+          <div className="pt-3 border-t border-border">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+              Report ID: {explanation.run_id}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Explanations are generated from the actual sensor data using a
+              rule-based statistical engine. No external AI service is used, so no
+              industrial data is sent off-site. Possible causes are hypotheses that
+              require engineering verification.
+            </p>
+          </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+function MetricCard({ title, value, icon, color }: {
+  title: string; value: string | number; icon: React.ReactNode; color: string
+}) {
+  return (
+    <Card className="rounded-xl border">
+      <CardContent className="p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{title}</p>
+            <p className="text-xl font-bold text-foreground capitalize">{value}</p>
+          </div>
+          <div className={`w-9 h-9 rounded-sm flex items-center justify-center ${color}`}>{icon}</div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 export function AnalysisPage() {
   const { runId } = useParams<{ runId?: string }>()
   const navigate = useNavigate()
@@ -289,6 +481,8 @@ export function AnalysisPage() {
   const [selectedDatasetId, setSelectedDatasetId] = useState<number | null>(null)
   const [algorithm, setAlgorithm] = useState('auto')
   const [run, setRun] = useState<AnalysisRunDetail | null>(null)
+  const [explanation, setExplanation] = useState<ExplanationRunResponse | null>(null)
+  const [explanationLoading, setExplanationLoading] = useState(false)
   const [loading, setLoading] = useState(true)
   const [starting, setStarting] = useState(false)
   const pollIntervalRef = useRef<number | null>(null)
@@ -344,6 +538,28 @@ export function AnalysisPage() {
     }
     return stopPolling
   }, [run?.id, run?.status])
+
+  useEffect(() => {
+    if (run && run.status === 'completed' && !explanation && !explanationLoading) {
+      fetchExplanation()
+    }
+  }, [run?.status, explanation, explanationLoading])
+
+  async function fetchExplanation() {
+    setExplanationLoading(true)
+    try {
+      const data = await api.getExplanation(run!.id)
+      setExplanation(data)
+    } catch (err: any) {
+      console.error('Failed to load anomaly explanations', err)
+      toast({
+        description: err.message || 'Could not load anomaly explanations.',
+        variant: 'destructive',
+      })
+    } finally {
+      setExplanationLoading(false)
+    }
+  }
 
   async function loadDatasets() {
     try {
@@ -413,7 +629,7 @@ export function AnalysisPage() {
         </Button>
       </div>
 
-      <Card>
+      <Card className="rounded-xl border">
         <CardHeader>
           <CardTitle className="text-sm flex items-center gap-2">
             <Zap className="w-4 h-4 text-electric" />
@@ -438,10 +654,10 @@ export function AnalysisPage() {
                     {d.filename} ({d.row_count.toLocaleString()} rows)
                   </option>
                 ))}
+                {datasets.length === 0 && (
+                  <p className="text-[10px] text-muted-foreground">No datasets. Upload one first.</p>
+                )}
               </select>
-              {datasets.length === 0 && (
-                <p className="text-[10px] text-muted-foreground">No datasets. Upload one first.</p>
-              )}
             </div>
 
             <div className="flex flex-col gap-2 md:col-span-2">
@@ -501,7 +717,7 @@ export function AnalysisPage() {
 
           {isActive && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Card className="border-electric/30 bg-electric/5">
+              <Card className="rounded-xl border border-electric/30 bg-electric/5">
                 <CardContent className="p-4">
                   <div className="flex items-center gap-3 mb-4">
                     <div className="w-5 h-5 border-2 border-electric border-t-transparent rounded-full animate-spin shrink-0" />
@@ -531,11 +747,14 @@ export function AnalysisPage() {
             <>
               <ModelSelectionCard selection={run.model_selection} profile={run.profile_result} />
               <ResultsSummaryCard run={run} />
+              {explanation && (
+                <AnomalyExplanationSection explanation={explanation} />
+              )}
             </>
           )}
 
           {run.status === 'failed' && (
-            <Card className="border-red-500/30 bg-red-500/5">
+            <Card className="rounded-xl border border-red-500/30 bg-red-500/5">
               <CardContent className="p-4">
                 <p className="text-sm font-medium text-red-400">Analysis failed</p>
                 <p className="text-xs text-red-400 mt-1">
@@ -546,7 +765,7 @@ export function AnalysisPage() {
           )}
 
           {modelResults && (
-            <Card>
+            <Card className="rounded-xl border">
               <CardHeader>
                 <CardTitle className="text-sm">Per-Model Results</CardTitle>
               </CardHeader>
@@ -590,19 +809,22 @@ export function AnalysisPage() {
           )}
 
           {run.status === 'completed' && (
-            <Card>
+            <Card className="rounded-xl border">
               <CardHeader>
                 <CardTitle className="text-sm">Download Reports</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-wrap gap-3">
+                <Button variant="outline" size="sm" onClick={() => api.downloadIncidentReport(run.id).catch(() => toast({ description: 'Download failed', variant: 'destructive' }))}>
+                  <FileText className="w-3 h-3 mr-1" /> Incident Report (.TXT)
+                </Button>
                 <Button variant="outline" size="sm" onClick={() => api.downloadAnomaliesCsv(run.id).catch(() => toast({ description: 'Download failed', variant: 'destructive' }))}>
                   <Download className="w-3 h-3 mr-1" /> Anomalies CSV
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => api.downloadSummaryJson(run.id).catch(() => toast({ description: 'Download failed', variant: 'destructive' }))}>
-                  <Download className="w-3 h-3 mr-1" /> Summary JSON
+                  <DownloadIcon className="w-3 h-3 mr-1" /> Summary JSON
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => api.downloadModelMetricsCsv(run.id).catch(() => toast({ description: 'Download failed', variant: 'destructive' }))}>
-                  <Download className="w-3 h-3 mr-1" /> Model Metrics CSV
+                  <List className="w-3 h-3 mr-1" /> Model Metrics CSV
                 </Button>
                 {(run.metrics as any)?.algorithm === 'lstm_forecasting' && (
                   <Button variant="outline" size="sm" onClick={() => navigate(`/analysis/${run.id}/forecast`)}>
@@ -620,7 +842,7 @@ export function AnalysisPage() {
 
       <Separator />
 
-      <Card>
+      <Card className="rounded-xl border">
         <CardHeader>
           <CardTitle className="text-sm">All Runs</CardTitle>
         </CardHeader>
@@ -666,23 +888,5 @@ export function AnalysisPage() {
         </CardContent>
       </Card>
     </div>
-  )
-}
-
-function MetricCard({ title, value, icon, color }: {
-  title: string; value: string | number; icon: React.ReactNode; color: string
-}) {
-  return (
-    <Card>
-      <CardContent className="p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{title}</p>
-            <p className="text-xl font-bold text-foreground capitalize">{value}</p>
-          </div>
-          <div className={`w-9 h-9 rounded-sm flex items-center justify-center ${color}`}>{icon}</div>
-        </div>
-      </CardContent>
-    </Card>
   )
 }

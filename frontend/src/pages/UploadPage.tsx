@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FileText, ArrowRight, Zap, CheckCircle2 } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { FileUpload } from '@/components/upload/FileUpload'
 import { api } from '@/services/api'
 import { toast } from '@/hooks/use-toast'
+import { TSADSectionHeader } from '@/components/dashboard/TSADAlertCard'
 
 const PIPELINE_STEPS = [
   { id: 'upload', label: 'Upload CSV' },
@@ -37,21 +39,17 @@ export function UploadPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight">Upload Dataset</h1>
-          <p className="text-xs text-muted-foreground">
-            Upload a CSV file — the system will automatically profile it and select the best model.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+      <TSADSectionHeader
+        title="Upload Dataset"
+        subtitle="Upload a CSV file — the system will automatically profile it and select the best model."
+        actions={
           <Button variant="outline" onClick={() => navigate('/')}>
             <ArrowRight className="w-4 h-4 mr-1.5" /> Back to Dashboard
           </Button>
-        </div>
-      </div>
+        }
+      />
 
-      <Card>
+      <Card className="rounded-xl border">
         <CardContent className="p-4">
           <div className="flex items-center gap-2 mb-3">
             <Zap className="w-4 h-4 text-electric" />
@@ -60,8 +58,12 @@ export function UploadPage() {
           <div className="flex flex-wrap gap-2">
             {PIPELINE_STEPS.map((step, i) => (
               <div key={step.id} className="flex items-center gap-1.5">
-                <div className={`px-2.5 py-1 rounded-sm text-xs font-medium
-                  ${uploadedDataset && i === 0 ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : 'bg-secondary text-muted-foreground border border-border'}`}>
+                <div className={cn(
+                  'px-2.5 py-1 rounded-sm text-xs font-medium',
+                  uploadedDataset && i === 0
+                    ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                    : 'bg-secondary text-muted-foreground border border-border',
+                )}>
                   {uploadedDataset && i === 0 && <CheckCircle2 className="w-3 h-3 inline mr-1" />}
                   {step.label}
                 </div>
@@ -75,7 +77,7 @@ export function UploadPage() {
       </Card>
 
       <div className="max-w-4xl">
-        <Card>
+        <Card className="rounded-xl border">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <FileText className="w-5 h-5 text-electric" />
@@ -99,7 +101,7 @@ export function UploadPage() {
       </div>
 
       {uploadedDataset && (
-        <Card className="border-emerald-500/30 bg-emerald-500/10">
+        <Card className="border-emerald-500/30 bg-emerald-500/10 rounded-xl border">
           <CardContent className="p-6 flex flex-col md:flex-row md:items-center gap-4">
             <div className="w-10 h-10 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
               <CheckCircle2 className="w-5 h-5" />

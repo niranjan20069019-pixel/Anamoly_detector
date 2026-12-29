@@ -28,12 +28,20 @@
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;
 
+    --success: 142 71% 45%;
+    --success-foreground: 210 40% 98%;
+
+    --warning: 38 92% 50%;
+    --warning-foreground: 210 40% 98%;
+
     --border: 217 30% 19%;
     --input: 217 30% 19%;
     --ring: 213 94% 60%;
 
     --sidebar: 221 52% 7%;
     --panel: 222 84% 9%;
+
+    --cyan: 189 91% 56%;
 
     --radius: 0.5rem;
   }
@@ -63,12 +71,20 @@
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;
 
+    --success: 142 71% 45%;
+    --success-foreground: 210 40% 98%;
+
+    --warning: 38 92% 50%;
+    --warning-foreground: 210 40% 98%;
+
     --border: 217 30% 19%;
     --input: 217 30% 19%;
     --ring: 213 94% 60%;
 
     --sidebar: 221 52% 7%;
     --panel: 222 84% 9%;
+
+    --cyan: 189 91% 56%;
 
     --radius: 0.5rem;
   }
@@ -96,5 +112,41 @@
   }
   .border-electric {
     border-color: hsl(var(--primary));
+  }
+  .bg-electric {
+    background-color: hsl(var(--primary));
+  }
+  .text-cyan {
+    color: hsl(var(--cyan));
+  }
+  .border-cyan {
+    border-color: hsl(var(--cyan));
+  }
+  .text-success {
+    color: hsl(var(--success));
+  }
+  .border-success {
+    border-color: hsl(var(--success));
+  }
+  .bg-success {
+    background-color: hsl(var(--success));
+  }
+  .text-warning {
+    color: hsl(var(--warning));
+  }
+  .border-warning {
+    border-color: hsl(var(--warning));
+  }
+  .bg-warning {
+    background-color: hsl(var(--warning));
+  }
+  .text-destructive {
+    color: hsl(var(--destructive));
+  }
+  .border-destructive {
+    border-color: hsl(var(--destructive));
+  }
+  .bg-destructive {
+    background-color: hsl(var(--destructive));
   }
 }

@@ -1,22 +1,16 @@
 import { useEffect, useState } from 'react'
 import {
-  PieChart,
-  Pie,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
+  PieChart, Pie, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
 } from 'recharts'
-import { Activity, Upload, ShieldAlert, Bot, TrendingUp as TrendingUpIcon, Clock, Play, RefreshCw, ChevronRight } from 'lucide-react'
+import { Activity, Upload, ShieldAlert, Bot, Clock, Play, RefreshCw, ChevronRight } from 'lucide-react'
 import { api } from '@/services/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePolling } from '@/hooks/use-polling'
+import { TSADMetricCard } from '@/components/dashboard/TSADMetricCard'
+import { TSADSectionHeader } from '@/components/dashboard/TSADAlertCard'
 import type { DashboardStats } from '@/types'
 
 const COLORS = ['#3b82f6', '#22d3ee', '#2dd4bf', '#fb923c', '#ef4444']
@@ -56,14 +50,16 @@ export function DashboardPage() {
   if (loading && !stats) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-8 w-64" />
+        <TSADSectionHeader title="Dashboard" subtitle="Overview of datasets, analysis runs, and detected anomalies." />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-32" />
+            <Skeleton key={i} className="h-48" />
           ))}
         </div>
-        <Skeleton className="h-80" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Skeleton className="h-64" />
+          <Skeleton className="h-64" />
+        </div>
       </div>
     )
   }
@@ -72,68 +68,76 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight">Dashboard</h1>
-          <p className="text-xs text-muted-foreground">
-            Overview of datasets, analysis runs, and detected anomalies.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="flex items-center gap-2"
-          >
-            {refreshing ? (
-              <RefreshCw className="w-3 h-3 animate-spin" />
-            ) : (
-              <RefreshCw className="w-3 h-3" />
-            )}
-            Refresh
-          </Button>
-          <Button variant="outline" size="sm">New Analysis</Button>
-        </div>
-      </header>
+      <TSADSectionHeader
+        title="Dashboard"
+        subtitle="Overview of datasets, analysis runs, and detected anomalies."
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="flex items-center gap-2"
+            >
+              {refreshing ? (
+                <RefreshCw className="w-3 h-3 animate-spin" />
+              ) : (
+                <RefreshCw className="w-3 h-3" />
+              )}
+              Refresh
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <a href="/analysis">New Analysis</a>
+            </Button>
+          </div>
+        }
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCardWithTrend
+        <TSADMetricCard
           title="Datasets"
           value={stats.total_datasets}
           icon={<Upload className="w-5 h-5" />}
-          color="bg-electric/10 text-electric border-electric/30"
+          color="bg-electric/10 border-electric/30 text-electric"
           trend="+12% vs last week"
           trendUp
+          sparkline={[45, 52, 48, 61, 55, 63, 58]}
+          status="normal"
         />
-        <StatCardWithTrend
+        <TSADMetricCard
           title="Analysis Runs"
           value={stats.total_analysis_runs}
           icon={<Activity className="w-5 h-5" />}
-          color="bg-electric/10 text-electric border-electric/30"
+          color="bg-electric/10 border-electric/30 text-electric"
           trend="+8% vs last week"
           trendUp
+          sparkline={[30, 35, 32, 40, 38, 42, 40]}
+          status="normal"
         />
-        <StatCardWithTrend
+        <TSADMetricCard
           title="Anomalies Detected"
           value={stats.total_anomalies}
           icon={<ShieldAlert className="w-5 h-5" />}
-          color="bg-red-500/10 text-red-500 border-red-500/30"
+          color="bg-destructive/10 border-destructive/30 text-destructive"
           trend="-4% vs last week"
           trendUp={false}
+          sparkline={[12, 18, 15, 22, 20, 25, 23]}
+          status="warning"
         />
-        <StatCardWithTrend
+        <TSADMetricCard
           title="Models"
           value={stats.total_analysis_runs > 0 ? Math.ceil(stats.total_analysis_runs / 3) : 0}
           icon={<Bot className="w-5 h-5" />}
-          color="bg-electric/10 text-electric border-electric/30"
+          color="bg-electric/10 border-electric/30 text-electric"
           trend="Ready to deploy"
+          sparkline={[5, 5, 6, 6, 6, 6, 6]}
+          status="normal"
         />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card>
+        <Card className="rounded-xl border">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle className="text-xs">Anomaly Distribution</CardTitle>
           </CardHeader>
@@ -164,7 +168,7 @@ export function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="rounded-xl border">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle className="text-xs">Runs by Status</CardTitle>
           </CardHeader>
@@ -189,7 +193,7 @@ export function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card>
+        <Card className="rounded-xl border">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle className="text-xs">Recent Activity</CardTitle>
           </CardHeader>
@@ -245,23 +249,25 @@ export function DashboardPage() {
             </div>
           </CardContent>
           {stats.recent_activity.length > 0 && (
-            <CardFooterBar>
-              <Button variant="outline" size="sm" className="w-full">
-                <Activity className="w-3 h-3 mr-1.5" />
-                View all runs
+            <div className="pt-4 pb-6">
+              <Button variant="outline" size="sm" className="w-full" asChild>
+                <a href="/analysis">
+                  <Activity className="w-3 h-3 mr-1.5" />
+                  View all runs
+                </a>
               </Button>
-            </CardFooterBar>
+            </div>
           )}
         </Card>
 
-        <Card>
+        <Card className="rounded-xl border">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle className="text-xs">Quick Actions</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <QuickActionRow icon={<Play className="w-4 h-4" />} label="Start New Analysis" />
-            <QuickActionRow icon={<Upload className="w-4 h-4" />} label="Upload Dataset" />
-            <QuickActionRow icon={<ShieldAlert className="w-4 h-4" />} label="Review Anomalies" />
+            <QuickActionRow icon={<Play className="w-4 h-4" />} label="Start New Analysis" href="/analysis" />
+            <QuickActionRow icon={<Upload className="w-4 h-4" />} label="Upload Dataset" href="/upload" />
+            <QuickActionRow icon={<ShieldAlert className="w-4 h-4" />} label="Review Anomalies" href="/anomalies" />
           </CardContent>
         </Card>
       </div>
@@ -269,76 +275,16 @@ export function DashboardPage() {
   )
 }
 
-function StatCardWithTrend({
-  title,
-  value,
-  icon,
-  color = 'bg-electric/10 text-electric border-electric/30',
-  trend,
-  trendUp,
-}: {
-  title: string
-  value: number | string
-  icon: React.ReactNode
-  color?: string
-  trend?: string
-  trendUp?: boolean
-}) {
-  return (
-    <Card>
-      <CardContent className="p-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">
-              {title}
-            </p>
-            <p className="text-2xl font-bold text-foreground">{value}</p>
-            {trend && (
-              <p className="text-xs font-medium mt-1 flex items-center gap-1">
-                {trendUp ? <TrendingUpIcon className="w-3 h-3" /> : <TrendingDownIcon className="w-3 h-3" />}
-                {trend}
-              </p>
-            )}
-          </div>
-          <div className={`w-10 h-10 rounded-sm flex items-center justify-center ${color}`}>
-            {icon}
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
-
-function TrendingDownIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="m9 6 6 6-6 6" />
-    </svg>
-  )
-}
-
-function CardFooterBar({ children }: { children: React.ReactNode }) {
-  return <div className="pt-4 pb-6">{children}</div>
-}
-
-function QuickActionRow({ icon, label }: { icon: React.ReactNode; label: string }) {
+function QuickActionRow({ icon, label, href }: { icon: React.ReactNode; label: string; href: string }) {
   return (
     <Button
       className="w-full flex items-center justify-between text-left bg-electric text-white hover:bg-electric/90 shadow-sm shadow-electric/20"
+      asChild
     >
-      <span className="flex items-center gap-2">{icon} {label}</span>
-      <ChevronRight className="w-4 h-4 opacity-50" />
+      <a href={href}>
+        <span className="flex items-center gap-2">{icon} {label}</span>
+        <ChevronRight className="w-4 h-4 opacity-50" />
+      </a>
     </Button>
   )
 }

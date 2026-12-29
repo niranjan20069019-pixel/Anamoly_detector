@@ -115,6 +115,53 @@ export interface AnomalyListResponse {
   total: number
 }
 
+export interface AnomalyExplanationOut {
+  pattern: string
+  pattern_confidence: number
+  observed: string
+  abnormal: string
+  difference: string
+  statistical_evidence: string
+  possible_reasons: string
+  investigate_sensors: string[]
+  additional_evidence: string
+  recommendations: string[]
+  affected_sensor: string | null
+  observed_value: number | null
+  baseline_value: number | null
+  deviation: number | null
+  direction: string | null
+  narrative: string
+}
+
+export interface AnomalyWithExplanation extends AnomalyEvent {
+  explanation_detail: AnomalyExplanationOut | null
+}
+
+export interface ExplanationRunResponse {
+  run_id: number
+  dataset_filename: string
+  algorithm: string | null
+  analysis_timestamp: string | null
+  total_rows: number
+  anomaly_count: number
+  critical_count: number
+  warning_count: number
+  sensors_affected: string[]
+  anomalies: AnomalyWithExplanation[]
+}
+
+export interface IncidentReportMeta {
+  report_id: string
+  dataset_name: string
+  analysis_run_id: number
+  analysis_timestamp: string | null
+  total_records_analyzed: number
+  total_anomalies_detected: number
+  models_used: string[]
+  generated_at: string
+}
+
 export interface ModelVersion {
   id: number
   model_name: string

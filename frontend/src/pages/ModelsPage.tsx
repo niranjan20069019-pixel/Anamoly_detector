@@ -4,6 +4,7 @@ import { api } from '@/services/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { ModelStatusResponse, ModelMetricsResponse, ModelVersionSummary } from '@/types'
+import { TSADMetricCard } from '@/components/dashboard/TSADMetricCard'
 
 const TYPE_COLORS: Record<string, string> = {
   statistical:   'bg-electric/10 text-electric border-electric/30',
@@ -79,39 +80,43 @@ export function ModelsPage() {
 
       {status && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <SummaryCard
-            label="Total Models"
+          <TSADMetricCard
+            title="Total Models"
             value={status.total_models}
-            icon={<Cpu className="w-4 h-4" />}
-            color="bg-electric/10 text-electric border-electric/30"
+            icon={<Cpu className="w-5 h-5" />}
+            color="bg-electric/10 border-electric/30 text-electric"
+            status="normal"
           />
-          <SummaryCard
-            label="Trained"
+          <TSADMetricCard
+            title="Trained"
             value={status.trained_models}
-            icon={<CheckCircle2 className="w-4 h-4" />}
-            color="bg-emerald-500/10 text-emerald-500 border-emerald-500/30"
+            icon={<CheckCircle2 className="w-5 h-5" />}
+            color="bg-success/10 border-success/30 text-success"
+            status="normal"
           />
-          <SummaryCard
-            label="Available"
+          <TSADMetricCard
+            title="Available"
             value={status.available_models}
-            icon={<Database className="w-4 h-4" />}
-            color="bg-electric/10 text-electric border-electric/30"
+            icon={<Database className="w-5 h-5" />}
+            color="bg-electric/10 border-electric/30 text-electric"
+            status="normal"
           />
-          <SummaryCard
-            label="Ensemble Ready"
+          <TSADMetricCard
+            title="Ensemble Ready"
             value={status.ensemble_ready ? 'Yes' : 'No'}
-            icon={<AlertCircle className="w-4 h-4" />}
-            color={status.ensemble_ready ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30' : 'bg-amber-500/10 text-amber-500 border-amber-500/30'}
+            icon={<AlertCircle className="w-5 h-5" />}
+            color={status.ensemble_ready ? 'bg-success/10 border-success/30 text-success' : 'bg-warning/10 border-warning/30 text-warning'}
+            status={status.ensemble_ready ? 'normal' : 'warning'}
           />
         </div>
       )}
 
       {status && (
-        <Card className={`border ${status.ensemble_ready ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-amber-500/30 bg-amber-500/10'}`}>
+        <Card className={`rounded-xl border ${status.ensemble_ready ? 'border-success/30 bg-success/5' : 'border-warning/30 bg-warning/5'}`}>
           <CardContent className="p-4 flex items-start gap-3">
             {status.ensemble_ready
-              ? <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
-              : <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />}
+              ? <CheckCircle2 className="w-5 h-5 text-success shrink-0 mt-0.5" />
+              : <AlertCircle className="w-5 h-5 text-warning shrink-0 mt-0.5" />}
             <div>
               <p className="text-sm font-medium text-foreground">Ensemble Status</p>
               <p className="text-xs text-muted-foreground mt-0.5">{status.ensemble_message}</p>
@@ -130,22 +135,22 @@ export function ModelsPage() {
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {Object.entries(status.models).map(([key, model]) => (
-              <Card key={key} className={`border ${model.available ? 'border-border' : 'border-amber-500/30'}`}>
+              <Card key={key} className={`rounded-xl border ${model.available ? 'border-border' : 'border-warning/30'}`}>
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-sm font-semibold">
                       {MODEL_DISPLAY_NAMES[key] ?? key}
                     </CardTitle>
                     {model.available
-                      ? <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                      : <XCircle className="w-4 h-4 text-amber-500" />}
+                      ? <CheckCircle2 className="w-4 h-4 text-success" />
+                      : <XCircle className="w-4 h-4 text-warning" />}
                   </div>
                   <div className="flex items-center gap-2 mt-1">
                     <span className={`text-[10px] px-2 py-0.5 rounded-sm border font-medium ${TYPE_COLORS[model.type] ?? 'bg-secondary text-muted-foreground border-border'}`}>
                       {model.type}
                     </span>
                     {model.requires_labels && (
-                      <span className="text-[10px] px-2 py-0.5 rounded-sm border bg-amber-500/10 text-amber-500 border-amber-500/30">
+                      <span className="text-[10px] px-2 py-0.5 rounded-sm border bg-warning/10 text-warning border-warning/30">
                         requires labels
                       </span>
                     )}
@@ -154,17 +159,17 @@ export function ModelsPage() {
                 <CardContent className="pt-0 space-y-2">
                   <p className="text-xs text-muted-foreground">{model.description}</p>
                   <div className="text-xs">
-                    <span className={`font-medium ${model.available ? 'text-emerald-400' : 'text-amber-400'}`}>
+                    <span className={`font-medium ${model.available ? 'text-success' : 'text-warning'}`}>
                       {model.status_message}
                     </span>
                   </div>
                   {model.artifacts_found.length > 0 && (
                     <div className="text-[10px] text-muted-foreground">
-                      <span className="text-emerald-400">✓</span> {model.artifacts_found.join(', ')}
+                      <span className="text-success">✓</span> {model.artifacts_found.join(', ')}
                     </div>
                   )}
                   {model.artifacts_missing.length > 0 && (
-                    <div className="text-[10px] text-amber-400">
+                    <div className="text-[10px] text-warning">
                       Missing: {model.artifacts_missing.join(', ')}
                     </div>
                   )}
@@ -180,7 +185,7 @@ export function ModelsPage() {
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
             Run Performance Metrics
           </h2>
-          <Card>
+          <Card className="rounded-xl border">
             <CardContent className="p-0">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
@@ -231,7 +236,7 @@ export function ModelsPage() {
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
             Trained Model Versions (Database)
           </h2>
-          <Card>
+          <Card className="rounded-xl border">
             <CardContent className="p-0">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
@@ -264,7 +269,7 @@ export function ModelsPage() {
       )}
 
       {versions.length === 0 && metrics?.models.length === 0 && (
-        <Card className="p-12 text-center">
+        <Card className="rounded-xl border p-12 text-center">
           <Cpu className="w-10 h-10 text-muted-foreground mx-auto mb-4 opacity-50" />
           <h3 className="font-semibold text-foreground mb-2">No runs yet</h3>
           <p className="text-sm text-muted-foreground">
@@ -273,23 +278,5 @@ export function ModelsPage() {
         </Card>
       )}
     </div>
-  )
-}
-
-function SummaryCard({ label, value, icon, color }: {
-  label: string; value: number | string; icon: React.ReactNode; color: string
-}) {
-  return (
-    <Card>
-      <CardContent className="p-4 flex items-center gap-3">
-        <div className={`w-9 h-9 rounded-sm flex items-center justify-center shrink-0 ${color}`}>
-          {icon}
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="text-xl font-bold text-foreground">{value}</p>
-        </div>
-      </CardContent>
-    </Card>
   )
 }

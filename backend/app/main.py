@@ -19,8 +19,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import analysis, anomaly, charts, dashboard, datasets, health, models, telemetry
-from app.api.routes import reports
+from app.api.routes import analysis, anomaly, charts, dashboard, datasets, health, models, reports, telemetry
+from app.api.routes import explanation
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
@@ -97,6 +97,7 @@ def create_app() -> FastAPI:
     app.include_router(dashboard.router, prefix="/api")
     app.include_router(models.router, prefix="/api")
     app.include_router(reports.router, prefix="/api")
+    app.include_router(explanation.router, prefix="/api")
     app.include_router(telemetry.router, prefix="/api")
 
     @app.get("/")

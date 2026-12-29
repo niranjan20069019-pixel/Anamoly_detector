@@ -11,6 +11,7 @@ import type {
   AnalysisRunDetail,
   AnalysisRunCreate,
   AnomalyListResponse,
+  ExplanationRunResponse,
   ModelVersion,
   ModelVersionSummary,
   ModelStatusResponse,
@@ -262,6 +263,35 @@ class ApiClient {
     const link = document.createElement('a')
     link.href = url
     link.setAttribute('download', `model_metrics_run_${runId}.csv`)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+  }
+
+  // --- Explanation & Incident Report ---
+  async getExplanation(runId: number): Promise<ExplanationRunResponse> {
+    const { data } = await this.client.get<ExplanationRunResponse>(
+      `/explanation/${runId}`
+    )
+    return data
+  }
+
+  /**
+   * Download the full TXT incident report for a run.
+   * File name: TSAD_Anomaly_Report_YYYY-MM-DD_HH-MM-SS.txt
+   */
+  async downloadIncidentReport(runId: number): Promise<void> {
+    const response = await this.client.get(`/reports/${runId}/incident-report`, {
+      responseType: 'blob',
+    })
+    const filename =
+      (response.headers['content-disposition'] || '').match(/filename="?([^"]+)"?/)?.[1] ||
+      `TSAD_Anomaly_Report_run_${runId}.txt`
+    const url = window.URL.createObjectURL(new Blob([response.data]))
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', filename)
     document.body.appendChild(link)
     link.click()
     link.remove()
